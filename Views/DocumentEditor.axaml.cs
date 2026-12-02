@@ -96,26 +96,27 @@ public partial class DocumentEditor : UserControl
         ApplySettings();
     }
 
-    public void OpenFind()
+    public void OpenFind() => OpenSearchPanel(replaceMode: false);
+
+    public void OpenReplace() => OpenSearchPanel(replaceMode: true);
+
+    private void OpenSearchPanel(bool replaceMode)
     {
         if (_searchPanel == null || _editor == null)
             return;
 
         SeedSearchPatternFromSelection();
-        _searchPanel.IsReplaceMode = false;
+        _searchPanel.IsReplaceMode = replaceMode;
+        // Focus the editor first so SearchPanel wiring is active, then defer
+        // Reactivate until after the panel template creates PART_searchTextBox.
+        _editor.TextArea.Focus();
         _searchPanel.Open();
-        _searchPanel.Reactivate();
+        Dispatcher.UIThread.Post(FocusSearchInput, DispatcherPriority.Input);
     }
 
-    public void OpenReplace()
+    private void FocusSearchInput()
     {
-        if (_searchPanel == null || _editor == null)
-            return;
-
-        SeedSearchPatternFromSelection();
-        _searchPanel.IsReplaceMode = true;
-        _searchPanel.Open();
-        _searchPanel.Reactivate();
+        _searchPanel?.Reactivate();
     }
 
     public void FindNext()
