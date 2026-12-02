@@ -1699,6 +1699,20 @@ public partial class MainWindowViewModel : ViewModelBase
     }
 
     [RelayCommand]
+    private void FindNextOfSelection()
+    {
+        var found = GetSelectedEditor()?.FindNextOfSelection() == true;
+        StatusText = found ? "Find next of selection" : "No selection to find";
+    }
+
+    [RelayCommand]
+    private void FindPreviousOfSelection()
+    {
+        var found = GetSelectedEditor()?.FindPreviousOfSelection() == true;
+        StatusText = found ? "Find previous of selection" : "No selection to find";
+    }
+
+    [RelayCommand]
     private void Replace()
     {
         GetSelectedEditor()?.OpenReplace();
@@ -2871,6 +2885,8 @@ public partial class MainWindowViewModel : ViewModelBase
             Entry("Edit: Find…", "Ctrl+F", "Edit", () => { Find(); return Task.CompletedTask; }),
             Entry("Edit: Find Next", "F3", "Edit", () => { FindNext(); return Task.CompletedTask; }),
             Entry("Edit: Find Previous", "Shift+F3", "Edit", () => { FindPrevious(); return Task.CompletedTask; }),
+            Entry("Edit: Find Next of Selection", "Ctrl+F3", "Edit", () => { FindNextOfSelection(); return Task.CompletedTask; }),
+            Entry("Edit: Find Previous of Selection", "Ctrl+Shift+F3", "Edit", () => { FindPreviousOfSelection(); return Task.CompletedTask; }),
             Entry("Edit: Replace…", "Ctrl+H", "Edit", () => { Replace(); return Task.CompletedTask; }),
             Entry("Edit: Find in Open Tabs…", "Ctrl+Shift+F", "Edit", () => FindInOpenTabs()),
             Entry("Edit: Invert Selection", null, "Edit", () => { InvertSelection(); return Task.CompletedTask; }),
