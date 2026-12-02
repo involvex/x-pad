@@ -96,26 +96,27 @@ public partial class DocumentEditor : UserControl
         ApplySettings();
     }
 
-    public void OpenFind()
+    public void OpenFind() => OpenSearchPanel(replaceMode: false);
+
+    public void OpenReplace() => OpenSearchPanel(replaceMode: true);
+
+    private void OpenSearchPanel(bool replaceMode)
     {
         if (_searchPanel == null || _editor == null)
             return;
 
         SeedSearchPatternFromSelection();
-        _searchPanel.IsReplaceMode = false;
+        _searchPanel.IsReplaceMode = replaceMode;
+        // Focus the editor first so SearchPanel wiring is active, then defer
+        // Reactivate until after the panel template creates PART_searchTextBox.
+        _editor.TextArea.Focus();
         _searchPanel.Open();
-        _searchPanel.Reactivate();
+        Dispatcher.UIThread.Post(FocusSearchInput, DispatcherPriority.Input);
     }
 
-    public void OpenReplace()
+    private void FocusSearchInput()
     {
-        if (_searchPanel == null || _editor == null)
-            return;
-
-        SeedSearchPatternFromSelection();
-        _searchPanel.IsReplaceMode = true;
-        _searchPanel.Open();
-        _searchPanel.Reactivate();
+        _searchPanel?.Reactivate();
     }
 
     public void FindNext()
@@ -162,6 +163,62 @@ public partial class DocumentEditor : UserControl
         var selected = _editor.SelectedText;
         if (!string.IsNullOrEmpty(selected) && !selected.Contains('\n') && selected.Length < 200)
             _searchPanel.SearchPattern = selected;
+    }
+
+    /// <summary>
+    /// Notepad++-style: jump to the next occurrence of the current selection
+    /// (or select the word under the caret when nothing is selected). Does not open the find panel.
+    /// </summary>
+    public bool FindNextOfSelection() => FindOfSelection(forward: true);
+
+    /// <summary>
+    /// Notepad++-style: jump to the previous occurrence of the current selection
+    /// (or select the word under the caret when nothing is selected). Does not open the find panel.
+    /// </summary>
+    public bool FindPreviousOfSelection() => FindOfSelection(forward: false);
+
+    private bool FindOfSelection(bool forward)
+    {
+        if (_editor?.Document == null)
+            return false;
+
+        var selected = _editor.SelectedText;
+        if (string.IsNullOrEmpty(selected) || selected.Contains('\n') || selected.Length >= 200)
+        {
+            var segment = GetWordSegmentAtCaret();
+            if (segment == null || segment.Value.Length == 0)
+                return false;
+
+            _editor.Select(segment.Value.Start, segment.Value.Length);
+            SeedSearchPatternFromSelection();
+            _editor.Focus();
+            return true;
+        }
+
+        SeedSearchPatternFromSelection();
+        var document = _editor.Document;
+        (int Start, int Length)? hit;
+        if (forward)
+        {
+            var from = _editor.SelectionStart + _editor.SelectionLength;
+            hit = OccurrenceSearch.FindNext(document, selected, from)
+                  ?? OccurrenceSearch.FindNext(document, selected, 0);
+        }
+        else
+        {
+            var before = _editor.SelectionStart;
+            hit = OccurrenceSearch.FindPrevious(document, selected, before)
+                  ?? OccurrenceSearch.FindPrevious(document, selected, document.TextLength);
+        }
+
+        if (hit == null)
+            return false;
+
+        _editor.Select(hit.Value.Start, hit.Value.Length);
+        var line = document.GetLineByOffset(hit.Value.Start).LineNumber;
+        _editor.ScrollToLine(line);
+        _editor.Focus();
+        return true;
     }
 
     public void GoToLine(int line)
