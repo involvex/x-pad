@@ -2,6 +2,11 @@
 
 
 
+
+## 0.5.13 - 2026-12-03
+
+- feat(editor): find next/previous of selection with Ctrl+F3
+- fix(editor): focus SearchPanel input when opening find/replace
 ## 0.5.12 - 2026-11-28
 
 - feat(lsp): resolve workspace symbols with URI-only locations
