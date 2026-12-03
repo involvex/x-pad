@@ -35,6 +35,7 @@ public static class LspCodeActionParser
             return null;
 
         var byUri = new Dictionary<string, List<LspTextEdit>>(System.StringComparer.OrdinalIgnoreCase);
+        var resourceOps = new List<LspResourceOperation>();
 
         if (node["documentChanges"] is JsonArray docChanges)
         {
@@ -42,7 +43,16 @@ public static class LspCodeActionParser
             {
                 if (change == null)
                     continue;
-                // Skip CreateFile / RenameFile / DeleteFile for first cut.
+
+                var kind = change["kind"]?.GetValue<string>();
+                if (!string.IsNullOrWhiteSpace(kind))
+                {
+                    var op = ParseResourceOperation(kind!, change);
+                    if (op != null)
+                        resourceOps.Add(op);
+                    continue;
+                }
+
                 var uri = change["textDocument"]?["uri"]?.GetValue<string>();
                 if (string.IsNullOrWhiteSpace(uri))
                     continue;
@@ -62,14 +72,74 @@ public static class LspCodeActionParser
             }
         }
 
-        if (byUri.Count == 0)
+        if (byUri.Count == 0 && resourceOps.Count == 0)
             return null;
 
         return new LspWorkspaceEdit
         {
             DocumentEdits = byUri
                 .Select(kv => new LspDocumentEdit { Uri = kv.Key, Edits = kv.Value })
-                .ToList()
+                .ToList(),
+            ResourceOperations = resourceOps
+        };
+    }
+
+    private static LspResourceOperation? ParseResourceOperation(string kind, JsonNode change)
+    {
+        var options = change["options"];
+        return kind switch
+        {
+            "create" => ParseCreate(change, options),
+            "rename" => ParseRename(change, options),
+            "delete" => ParseDelete(change, options),
+            _ => null
+        };
+    }
+
+    private static LspResourceOperation? ParseCreate(JsonNode change, JsonNode? options)
+    {
+        var uri = change["uri"]?.GetValue<string>();
+        if (string.IsNullOrWhiteSpace(uri))
+            return null;
+
+        return new LspResourceOperation
+        {
+            Kind = LspResourceOperationKind.Create,
+            Uri = uri,
+            Overwrite = options?["overwrite"]?.GetValue<bool>() == true,
+            IgnoreIfExists = options?["ignoreIfExists"]?.GetValue<bool>() == true
+        };
+    }
+
+    private static LspResourceOperation? ParseRename(JsonNode change, JsonNode? options)
+    {
+        var oldUri = change["oldUri"]?.GetValue<string>();
+        var newUri = change["newUri"]?.GetValue<string>();
+        if (string.IsNullOrWhiteSpace(oldUri) || string.IsNullOrWhiteSpace(newUri))
+            return null;
+
+        return new LspResourceOperation
+        {
+            Kind = LspResourceOperationKind.Rename,
+            OldUri = oldUri,
+            NewUri = newUri,
+            Overwrite = options?["overwrite"]?.GetValue<bool>() == true,
+            IgnoreIfExists = options?["ignoreIfExists"]?.GetValue<bool>() == true
+        };
+    }
+
+    private static LspResourceOperation? ParseDelete(JsonNode change, JsonNode? options)
+    {
+        var uri = change["uri"]?.GetValue<string>();
+        if (string.IsNullOrWhiteSpace(uri))
+            return null;
+
+        return new LspResourceOperation
+        {
+            Kind = LspResourceOperationKind.Delete,
+            Uri = uri,
+            Recursive = options?["recursive"]?.GetValue<bool>() == true,
+            IgnoreIfNotExists = options?["ignoreIfNotExists"]?.GetValue<bool>() == true
         };
     }
 

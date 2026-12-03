@@ -212,6 +212,79 @@ public class FileService
 
     public static Encoding CreateUtf8(bool bom) => new UTF8Encoding(bom);
 
+    /// <summary>
+    /// Creates an empty UTF-8 file (no BOM, LF). Creates parent directories as needed.
+    /// </summary>
+    public async Task CreateEmptyFileAsync(string path, bool overwrite, bool ignoreIfExists)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        if (File.Exists(path))
+        {
+            if (ignoreIfExists)
+                return;
+            if (!overwrite)
+                throw new IOException($"File already exists: {path}");
+        }
+
+        var dir = Path.GetDirectoryName(path);
+        if (!string.IsNullOrWhiteSpace(dir))
+            Directory.CreateDirectory(dir);
+
+        await WriteFileAsync(
+            path,
+            "",
+            CreateUtf8(false),
+            hasBom: false,
+            LineEndingKind.Lf);
+    }
+
+    /// <summary>Moves a file; optionally overwrites the destination.</summary>
+    public void RenameFile(string oldPath, string newPath, bool overwrite, bool ignoreIfExists)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(oldPath);
+        ArgumentException.ThrowIfNullOrWhiteSpace(newPath);
+
+        if (!File.Exists(oldPath))
+            throw new FileNotFoundException("Source file not found", oldPath);
+
+        if (File.Exists(newPath))
+        {
+            if (ignoreIfExists)
+                return;
+            if (!overwrite)
+                throw new IOException($"File already exists: {newPath}");
+            File.Delete(newPath);
+        }
+
+        var dir = Path.GetDirectoryName(newPath);
+        if (!string.IsNullOrWhiteSpace(dir))
+            Directory.CreateDirectory(dir);
+
+        File.Move(oldPath, newPath);
+    }
+
+    /// <summary>Deletes a file, or a directory when <paramref name="recursive"/> is true.</summary>
+    public void DeletePath(string path, bool recursive, bool ignoreIfNotExists)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        if (File.Exists(path))
+        {
+            File.Delete(path);
+            return;
+        }
+
+        if (Directory.Exists(path))
+        {
+            Directory.Delete(path, recursive);
+            return;
+        }
+
+        if (!ignoreIfNotExists)
+            throw new FileNotFoundException("Path not found", path);
+    }
+
     private static bool LooksLikeUtf16Le(byte[] bytes)
     {
         if (bytes.Length < 4 || bytes.Length % 2 != 0)

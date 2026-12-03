@@ -166,6 +166,22 @@ public partial class DocumentViewModel : ViewModelBase
         }
     }
 
+    /// <summary>Retargets an open tab after an on-disk rename without clearing dirty state.</summary>
+    public void RetargetPath(string newPath)
+    {
+        FilePath = newPath;
+        _baseTitle = Path.GetFileName(newPath);
+        Title = IsDirty ? _baseTitle + "*" : _baseTitle;
+        try
+        {
+            LastWriteTimeUtc = File.Exists(newPath) ? File.GetLastWriteTimeUtc(newPath) : DateTime.UtcNow;
+        }
+        catch
+        {
+            LastWriteTimeUtc = DateTime.UtcNow;
+        }
+    }
+
     public void SetUntitled(string title, bool insertSpaces = true)
     {
         FilePath = null;
