@@ -3,6 +3,10 @@
 
 
 
+
+## 0.5.14 - 2026-12-03
+
+- feat(lsp): apply WorkspaceEdit create, rename, and delete
 ## 0.5.13 - 2026-12-03
 
 - feat(editor): find next/previous of selection with Ctrl+F3
