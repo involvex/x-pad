@@ -18,9 +18,32 @@ public sealed class LspDocumentEdit
     public required IReadOnlyList<LspTextEdit> Edits { get; init; }
 }
 
+public enum LspResourceOperationKind
+{
+    Create,
+    Rename,
+    Delete
+}
+
+/// <summary>
+/// LSP <c>CreateFile</c> / <c>RenameFile</c> / <c>DeleteFile</c> from <c>documentChanges</c>.
+/// </summary>
+public sealed class LspResourceOperation
+{
+    public required LspResourceOperationKind Kind { get; init; }
+    public string? Uri { get; init; }
+    public string? OldUri { get; init; }
+    public string? NewUri { get; init; }
+    public bool Overwrite { get; init; }
+    public bool IgnoreIfExists { get; init; }
+    public bool Recursive { get; init; }
+    public bool IgnoreIfNotExists { get; init; }
+}
+
 public sealed class LspWorkspaceEdit
 {
     public required IReadOnlyList<LspDocumentEdit> DocumentEdits { get; init; }
+    public IReadOnlyList<LspResourceOperation> ResourceOperations { get; init; } = [];
 }
 
 public sealed class LspCodeAction

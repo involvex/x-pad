@@ -2085,17 +2085,7 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        var result = await LspWorkspaceEditApplier.ApplyAsync(
-            edit,
-            path =>
-            {
-                var tab = Tabs.FirstOrDefault(t =>
-                    t.FilePath != null &&
-                    string.Equals(t.FilePath, path, StringComparison.OrdinalIgnoreCase));
-                return tab?.Document;
-            },
-            _fileService,
-            path => OpenFileFromPath(path));
+        var result = await ApplyWorkspaceEditAsync(edit);
 
         if (result.Errors.Count > 0)
         {
@@ -2211,17 +2201,7 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        var result = await LspWorkspaceEditApplier.ApplyAsync(
-            edit,
-            path =>
-            {
-                var tab = Tabs.FirstOrDefault(t =>
-                    t.FilePath != null &&
-                    string.Equals(t.FilePath, path, StringComparison.OrdinalIgnoreCase));
-                return tab?.Document;
-            },
-            _fileService,
-            path => OpenFileFromPath(path));
+        var result = await ApplyWorkspaceEditAsync(edit);
 
         if (result.Errors.Count > 0)
         {
@@ -2232,6 +2212,52 @@ public partial class MainWindowViewModel : ViewModelBase
         StatusText = result.DocumentsTouched == 1
             ? $"Renamed to {dialog.NewName}"
             : $"Renamed to {dialog.NewName} ({result.DocumentsTouched} files)";
+    }
+
+    private Task<LspApplyEditResult> ApplyWorkspaceEditAsync(LspWorkspaceEdit edit) =>
+        LspWorkspaceEditApplier.ApplyAsync(
+            edit,
+            path =>
+            {
+                var tab = Tabs.FirstOrDefault(t =>
+                    t.FilePath != null &&
+                    string.Equals(t.FilePath, path, StringComparison.OrdinalIgnoreCase));
+                return tab?.Document;
+            },
+            _fileService,
+            path => OpenFileFromPath(path),
+            _workspace.Root,
+            RetargetOpenTabPath,
+            CloseOpenTabForDeletedPath);
+
+    private void RetargetOpenTabPath(string oldPath, string newPath)
+    {
+        var tab = Tabs.FirstOrDefault(t =>
+            t.FilePath != null &&
+            string.Equals(t.FilePath, oldPath, StringComparison.OrdinalIgnoreCase));
+        tab?.RetargetPath(newPath);
+        SyncFileWatchers();
+    }
+
+    private void CloseOpenTabForDeletedPath(string path)
+    {
+        var tab = Tabs.FirstOrDefault(t =>
+            t.FilePath != null &&
+            string.Equals(t.FilePath, path, StringComparison.OrdinalIgnoreCase));
+        if (tab == null)
+            return;
+
+        RememberClosedTab(tab);
+        var index = Tabs.IndexOf(tab);
+        Tabs.Remove(tab);
+
+        if (Tabs.Count == 0)
+            NewTab();
+        else if (SelectedTab == null || !Tabs.Contains(SelectedTab))
+            SelectedTab = Tabs[Math.Max(0, Math.Min(index, Tabs.Count - 1))];
+
+        SyncFileWatchers();
+        SaveSession();
     }
 
     [RelayCommand]

@@ -41,6 +41,60 @@ public class LspCodeActionParserTests
         var edit = LspCodeActionParser.ParseWorkspaceEdit(json);
         Assert.NotNull(edit);
         Assert.Equal(2, edit!.DocumentEdits.Count);
+        Assert.Empty(edit.ResourceOperations);
+    }
+
+    [Fact]
+    public void ParseWorkspaceEdit_resource_operations_preserve_order()
+    {
+        var json = JsonNode.Parse("""
+            {
+              "documentChanges":[
+                {"kind":"create","uri":"file:///C:/src/new.ts","options":{"overwrite":true}},
+                {"textDocument":{"uri":"file:///C:/src/new.ts","version":null},"edits":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"newText":"export {}\n"}]},
+                {"kind":"rename","oldUri":"file:///C:/src/old.ts","newUri":"file:///C:/src/renamed.ts","options":{"ignoreIfExists":true}},
+                {"kind":"delete","uri":"file:///C:/src/gone.ts","options":{"recursive":true,"ignoreIfNotExists":true}}
+              ]
+            }
+            """);
+
+        var edit = LspCodeActionParser.ParseWorkspaceEdit(json);
+        Assert.NotNull(edit);
+        Assert.Single(edit!.DocumentEdits);
+        Assert.Equal("file:///C:/src/new.ts", edit.DocumentEdits[0].Uri);
+        Assert.Equal(3, edit.ResourceOperations.Count);
+
+        Assert.Equal(LspResourceOperationKind.Create, edit.ResourceOperations[0].Kind);
+        Assert.Equal("file:///C:/src/new.ts", edit.ResourceOperations[0].Uri);
+        Assert.True(edit.ResourceOperations[0].Overwrite);
+
+        Assert.Equal(LspResourceOperationKind.Rename, edit.ResourceOperations[1].Kind);
+        Assert.Equal("file:///C:/src/old.ts", edit.ResourceOperations[1].OldUri);
+        Assert.Equal("file:///C:/src/renamed.ts", edit.ResourceOperations[1].NewUri);
+        Assert.True(edit.ResourceOperations[1].IgnoreIfExists);
+
+        Assert.Equal(LspResourceOperationKind.Delete, edit.ResourceOperations[2].Kind);
+        Assert.Equal("file:///C:/src/gone.ts", edit.ResourceOperations[2].Uri);
+        Assert.True(edit.ResourceOperations[2].Recursive);
+        Assert.True(edit.ResourceOperations[2].IgnoreIfNotExists);
+    }
+
+    [Fact]
+    public void ParseWorkspaceEdit_resource_only_returns_edit()
+    {
+        var json = JsonNode.Parse("""
+            {
+              "documentChanges":[
+                {"kind":"delete","uri":"file:///C:/src/gone.ts"}
+              ]
+            }
+            """);
+
+        var edit = LspCodeActionParser.ParseWorkspaceEdit(json);
+        Assert.NotNull(edit);
+        Assert.Empty(edit!.DocumentEdits);
+        Assert.Single(edit.ResourceOperations);
+        Assert.Equal(LspResourceOperationKind.Delete, edit.ResourceOperations[0].Kind);
     }
 
     [Fact]
