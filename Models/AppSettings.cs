@@ -22,10 +22,13 @@ public sealed class AppSettings
     public int AutosaveIntervalSeconds { get; set; }
     /// <summary>
     /// External format command. Use <c>$FILE</c> for the path (e.g. <c>bunx prettier --write $FILE</c>).
-    /// Empty disables formatting.
+    /// Empty falls back to LSP <c>textDocument/formatting</c> when the language server supports it.
     /// </summary>
     public string FormatCommand { get; set; } = "";
-    /// <summary>When true, run <see cref="FormatCommand"/> after a successful save (including autosave).</summary>
+    /// <summary>
+    /// When true, format after/before save (including autosave): external <see cref="FormatCommand"/>
+    /// when set, otherwise LSP document formatting when available.
+    /// </summary>
     public bool FormatOnSave { get; set; }
     /// <summary>
     /// Comma-separated extensions to format (e.g. <c>.js,.ts,.json,.md</c>).

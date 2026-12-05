@@ -36,6 +36,7 @@ public sealed class LspClient : IAsyncDisposable
     private bool _supportsPrepareRename;
     private bool _supportsWorkspaceSymbol;
     private bool _supportsWorkspaceSymbolResolve;
+    private bool _supportsDocumentFormatting;
     private readonly string _rootUri;
     private int _applyEditInFlight;
     private TaskCompletionSource _applyEditsIdle = NewIdleTcs();
@@ -57,6 +58,9 @@ public sealed class LspClient : IAsyncDisposable
 
     /// <summary>True when the server advertised <c>workspaceSymbolProvider.resolveProvider</c>.</summary>
     public bool SupportsWorkspaceSymbolResolve => _supportsWorkspaceSymbolResolve;
+
+    /// <summary>True when the server advertised <c>documentFormattingProvider</c>.</summary>
+    public bool SupportsDocumentFormatting => _supportsDocumentFormatting;
 
     public event Action<string, IReadOnlyList<LspDiagnostic>>? DiagnosticsReceived;
 
@@ -164,7 +168,8 @@ public sealed class LspClient : IAsyncDisposable
                         {
                             ["properties"] = new JsonArray { "edit" }
                         }
-                    }
+                    },
+                    ["formatting"] = new JsonObject()
                 },
                 ["workspace"] = new JsonObject
                 {
@@ -196,6 +201,7 @@ public sealed class LspClient : IAsyncDisposable
         _supportsPrepareRename = LspCapabilities.SupportsPrepareRename(result);
         _supportsWorkspaceSymbol = LspCapabilities.SupportsWorkspaceSymbol(result);
         _supportsWorkspaceSymbolResolve = LspCapabilities.SupportsWorkspaceSymbolResolve(result);
+        _supportsDocumentFormatting = LspCapabilities.SupportsDocumentFormatting(result);
         await NotifyAsync("initialized", new JsonObject());
         _initialized = true;
     }
@@ -550,6 +556,37 @@ public sealed class LspClient : IAsyncDisposable
                 ["newName"] = newName
             });
             return LspCodeActionParser.ParseWorkspaceEdit(result);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// <c>textDocument/formatting</c>. Returns null when formatting is unsupported or the request fails.
+    /// An empty list means the server returned no edits (already formatted).
+    /// </summary>
+    public async Task<IReadOnlyList<LspTextEdit>?> FormatDocumentAsync(
+        string uri,
+        int tabSize,
+        bool insertSpaces)
+    {
+        if (!_initialized || !_supportsDocumentFormatting)
+            return null;
+
+        try
+        {
+            var result = await RequestAsync("textDocument/formatting", new JsonObject
+            {
+                ["textDocument"] = new JsonObject { ["uri"] = uri },
+                ["options"] = new JsonObject
+                {
+                    ["tabSize"] = Math.Max(1, tabSize),
+                    ["insertSpaces"] = insertSpaces
+                }
+            });
+            return LspCodeActionParser.ParseTextEdits(result);
         }
         catch
         {
