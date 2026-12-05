@@ -218,6 +218,29 @@ public static class LspCodeActionParser
         return null;
     }
 
+    /// <summary>
+    /// Parse a <c>TextEdit[]</c> (e.g. <c>textDocument/formatting</c>).
+    /// Returns an empty list for null / empty array; null when the node is not an array.
+    /// </summary>
+    public static IReadOnlyList<LspTextEdit>? ParseTextEdits(JsonNode? node)
+    {
+        if (node is null)
+            return [];
+
+        if (node is not JsonArray array)
+            return null;
+
+        var list = new List<LspTextEdit>();
+        foreach (var item in array)
+        {
+            var parsed = ParseTextEdit(item);
+            if (parsed != null)
+                list.Add(parsed);
+        }
+
+        return list;
+    }
+
     private static void AddEdits(
         Dictionary<string, List<LspTextEdit>> byUri,
         string uri,

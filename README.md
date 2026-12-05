@@ -12,7 +12,7 @@ Built with **.NET 10**, **Avalonia UI**, and **AvaloniaEdit** (TextMate highligh
 - MIT-friendly TextMate syntax highlighting + Dark / Light / System / Monokai / Hacker / AMOLED / GitHub themes
 - VS Code-style shortcuts by default (`Ctrl+P` Quick Open, `Ctrl+D` multi-cursor, `Ctrl+B` Explorer; Preferences → Shortcuts → VS Code)
 - Find / replace, find next of selection (`Ctrl+F3`), find/replace in open tabs (regex, whole word), bookmarks, bracket match, multi-occurrence edit
-- Completions + optional stdio LSP (hover, F12 definition, Shift+F12 references, Ctrl+T workspace symbols with resolve for URI-only hits, outline, Ctrl+. code actions / text edits + create/rename/delete files + executeCommand, Ctrl+Shift+R rename)
+- Completions + optional stdio LSP (hover, F12 definition, Shift+F12 references, Ctrl+T workspace symbols with resolve for URI-only hits, outline, Ctrl+. code actions / text edits + create/rename/delete files + executeCommand, Ctrl+Shift+R rename, document formatting when no external format command)
 - Optional AI ghost-text completions (default `Ctrl+Alt+Space`, configurable in Preferences → AI) via any OpenAI-compatible API (Kilo Free, Ollama, custom); Tab accepts, Esc dismisses
 - Encoding / BOM / line endings preserved on save; re-decode from disk bytes (incl. UTF-16 BE)
 - Read-only buffers, crash recovery for dirty/untitled tabs, live external-change watching
@@ -22,7 +22,7 @@ Built with **.NET 10**, **Avalonia UI**, and **AvaloniaEdit** (TextMate highligh
 - Favorites (File menu + tab context), Selection / Find menus, double-click empty tab strip for a new tab
 - CLI open-or-create (files) or open folder; single-instance file handoff, Send To / Open With helpers
 - Backup on save (`.bak`), optional autosave
-- Optional external formatter (`$FILE` command, format on save)
+- Format Document (`Shift+Alt+F`): external `$FILE` command when set, otherwise LSP `textDocument/formatting`; optional format on save
 
 Settings and recovery live under `%APPDATA%\XPad\` (`settings.json`, `session.json`, `layout.json`, `recovery/`). The main window uses a dockable layout (explorer, editor tabs, terminal); splitter positions and tool visibility are saved to `layout.json` on exit. Open document tabs come from `session.json` / your session, not from the dock layout file.
 

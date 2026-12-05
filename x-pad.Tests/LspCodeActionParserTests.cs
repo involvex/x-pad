@@ -1,3 +1,4 @@
+using System.Linq;
 using System.Text.Json.Nodes;
 using AvaloniaEdit.Document;
 using x_pad.Services.Lsp;
@@ -110,6 +111,45 @@ public class LspCodeActionParserTests
         // Newest-first order as applier expects
         LspWorkspaceEditApplier.ApplyToDocument(document, edits);
         Assert.Equal("qux bar baz", document.Text);
+    }
+
+    [Fact]
+    public void ParseTextEdits_formatting_array_and_null()
+    {
+        Assert.Empty(LspCodeActionParser.ParseTextEdits(null)!);
+        Assert.Null(LspCodeActionParser.ParseTextEdits(JsonNode.Parse("""{"not":"array"}""")));
+
+        var edits = LspCodeActionParser.ParseTextEdits(JsonNode.Parse("""
+            [
+              {"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":3}},"newText":"qux"},
+              {"range":{"start":{"line":1,"character":0},"end":{"line":1,"character":1}},"newText":"  "}
+            ]
+            """));
+        Assert.NotNull(edits);
+        Assert.Equal(2, edits!.Count);
+        Assert.Equal("qux", edits[0].NewText);
+        Assert.Equal(1, edits[1].StartLine);
+        Assert.Equal("  ", edits[1].NewText);
+    }
+
+    [Fact]
+    public void ParseTextEdits_then_ApplyToDocument_formats_buffer()
+    {
+        var edits = LspCodeActionParser.ParseTextEdits(JsonNode.Parse("""
+            [
+              {"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":7}},"newText":"x = 1;\n"}
+            ]
+            """));
+        Assert.NotNull(edits);
+        Assert.Single(edits!);
+
+        var document = new TextDocument("x=1;");
+        var ordered = edits
+            .OrderByDescending(e => e.StartLine)
+            .ThenByDescending(e => e.StartCharacter)
+            .ToList();
+        LspWorkspaceEditApplier.ApplyToDocument(document, ordered);
+        Assert.Equal("x = 1;\n", document.Text);
     }
 
     [Fact]

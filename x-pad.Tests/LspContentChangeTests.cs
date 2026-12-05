@@ -89,4 +89,18 @@ public class LspContentChangeTests
         Assert.True(LspCapabilities.SupportsCodeActionResolve(JsonNode.Parse(
             """{"capabilities":{"codeActionProvider":{"resolveProvider":true}}}""")));
     }
+
+    [Fact]
+    public void SupportsDocumentFormatting_reads_boolean_and_options()
+    {
+        Assert.False(LspCapabilities.SupportsDocumentFormatting(null));
+        Assert.False(LspCapabilities.SupportsDocumentFormatting(JsonNode.Parse(
+            """{"capabilities":{}}""")));
+        Assert.False(LspCapabilities.SupportsDocumentFormatting(JsonNode.Parse(
+            """{"capabilities":{"documentFormattingProvider":false}}""")));
+        Assert.True(LspCapabilities.SupportsDocumentFormatting(JsonNode.Parse(
+            """{"capabilities":{"documentFormattingProvider":true}}""")));
+        Assert.True(LspCapabilities.SupportsDocumentFormatting(JsonNode.Parse(
+            """{"capabilities":{"documentFormattingProvider":{"workDoneProgress":true}}}""")));
+    }
 }

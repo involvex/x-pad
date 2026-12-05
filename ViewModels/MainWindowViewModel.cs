@@ -849,6 +849,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
         try
         {
+            if (runFormatOnSave)
+                await TryLspFormatBeforeSaveAsync(tab);
+
             ApplySaveCleanup(tab);
             _fileWatcher.IgnoreOwnWrite(tab.FilePath);
             await _fileService.WriteFileAsync(
@@ -948,6 +951,8 @@ public partial class MainWindowViewModel : ViewModelBase
         var path = file.Path.LocalPath;
         try
         {
+            // LSP format-on-save runs only for in-place Save (same path). Save As keeps the
+            // external FormatCommand post-save path when configured.
             ApplySaveCleanup(tab);
             _fileWatcher.IgnoreOwnWrite(path);
             await _fileService.WriteFileAsync(
@@ -983,20 +988,35 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
 
         var command = _settingsService.Current.FormatCommand;
-        if (string.IsNullOrWhiteSpace(command))
+        if (!string.IsNullOrWhiteSpace(command))
         {
-            StatusText = "Set a format command in Preferences";
+            // Persist first so the external tool can read the file; skip format-on-save to avoid a double run.
+            if (string.IsNullOrWhiteSpace(SelectedTab.FilePath) || SelectedTab.IsDirty)
+            {
+                if (!await SaveTabAsync(SelectedTab, runFormatOnSave: false))
+                    return;
+            }
+
+            await TryFormatTabAsync(SelectedTab, onlyIfFormatOnSave: false);
             return;
         }
 
-        // Persist first so the external tool can read the file; skip format-on-save to avoid a double run.
-        if (string.IsNullOrWhiteSpace(SelectedTab.FilePath) || SelectedTab.IsDirty)
-        {
-            if (!await SaveTabAsync(SelectedTab, runFormatOnSave: false))
-                return;
-        }
+        await TryLspFormatTabAsync(SelectedTab, interactive: true);
+    }
 
-        await TryFormatTabAsync(SelectedTab, onlyIfFormatOnSave: false);
+    /// <summary>
+    /// Format-on-save via LSP before the disk write so the saved bytes match the buffer
+    /// (external <see cref="FormatCommand"/> still runs after save).
+    /// </summary>
+    private async Task TryLspFormatBeforeSaveAsync(DocumentViewModel tab)
+    {
+        var settings = _settingsService.Current;
+        if (!settings.FormatOnSave)
+            return;
+        if (!string.IsNullOrWhiteSpace(settings.FormatCommand))
+            return;
+
+        await TryLspFormatTabAsync(tab, interactive: false);
     }
 
     private async Task TryFormatTabAsync(DocumentViewModel tab, bool onlyIfFormatOnSave)
@@ -1037,6 +1057,97 @@ public partial class MainWindowViewModel : ViewModelBase
         catch (Exception ex)
         {
             StatusText = $"Format reload failed: {ex.Message}";
+        }
+    }
+
+    /// <summary>
+    /// Apply <c>textDocument/formatting</c> to the open buffer. Returns true when edits were applied.
+    /// </summary>
+    private async Task<bool> TryLspFormatTabAsync(DocumentViewModel tab, bool interactive)
+    {
+        if (string.IsNullOrWhiteSpace(tab.FilePath))
+        {
+            if (interactive)
+                StatusText = "Save the file to format via language server";
+            return false;
+        }
+
+        if (tab.IsLargeFile)
+        {
+            if (interactive)
+                StatusText = "Format Document disabled for large files";
+            return false;
+        }
+
+        if (tab.IsReadOnly)
+        {
+            if (interactive)
+                StatusText = "Format Document blocked — buffer is read-only";
+            return false;
+        }
+
+        var settings = _settingsService.Current;
+        if (!FormatCommandHelper.MatchesExtension(tab.FilePath, settings.FormatExtensions))
+        {
+            if (interactive)
+                StatusText = "File extension excluded from formatting";
+            return false;
+        }
+
+        var probe = LanguageHelper.GetProbePath(tab.FilePath, tab.LanguageOverrideExtension);
+        var languageId = LanguageHelper.GetLspLanguageId(probe);
+        var client = await _lspManager.GetClientAsync(languageId, tab.FilePath);
+        if (client == null)
+        {
+            if (interactive)
+                StatusText = "No language server for this file — set a format command in Preferences";
+            return false;
+        }
+
+        if (!client.SupportsDocumentFormatting)
+        {
+            if (interactive)
+                StatusText = "Document formatting not supported by language server";
+            return false;
+        }
+
+        var uri = new Uri(Path.GetFullPath(tab.FilePath)).AbsoluteUri;
+        if (interactive)
+            StatusText = $"Formatting {Path.GetFileName(tab.FilePath)}…";
+
+        var tabSize = Math.Max(1, settings.TabSize);
+        var edits = await client.FormatDocumentAsync(uri, tabSize, tab.InsertSpaces);
+        if (edits == null)
+        {
+            if (interactive)
+                StatusText = "Format failed";
+            return false;
+        }
+
+        if (edits.Count == 0)
+        {
+            if (interactive)
+                StatusText = "Already formatted";
+            return false;
+        }
+
+        var ordered = edits
+            .OrderByDescending(e => e.StartLine)
+            .ThenByDescending(e => e.StartCharacter)
+            .ToList();
+
+        try
+        {
+            LspWorkspaceEditApplier.ApplyToDocument(tab.Document, ordered);
+            if (interactive)
+                StatusText = $"Formatted {Path.GetFileName(tab.FilePath)} via LSP";
+            return true;
+        }
+        catch (Exception ex)
+        {
+            if (interactive)
+                StatusText = $"Format failed: {ex.Message}";
+            return false;
         }
     }
 

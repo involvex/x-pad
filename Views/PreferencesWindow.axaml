@@ -109,7 +109,7 @@
                     <!-- Formatter -->
                     <StackPanel Spacing="12" IsVisible="{Binding IsFormatterPage}">
                         <TextBlock Text="Formatter" FontWeight="SemiBold" FontSize="16" />
-                        <TextBlock Text="Example: bunx prettier --write $FILE"
+                        <TextBlock Text="Example: bunx prettier --write $FILE. Leave blank to use LSP document formatting when the language server supports it."
                                    Opacity="0.7"
                                    FontSize="11"
                                    TextWrapping="Wrap" />
@@ -131,7 +131,7 @@
                                      FontFamily="Cascadia Code, Consolas, monospace"
                                      FontSize="12" />
                         </Grid>
-                        <TextBlock Text="Leave extensions empty to format every saved file. Format Document always runs when a command is set."
+                        <TextBlock Text="Leave extensions empty to format every saved file. Format Document uses the command when set, otherwise LSP formatting."
                                    Opacity="0.7"
                                    FontSize="11"
                                    TextWrapping="Wrap" />

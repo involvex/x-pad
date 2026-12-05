@@ -98,6 +98,19 @@ public static class LspCapabilities
                prepareValue.TryGetValue(out bool prepareEnabled) &&
                prepareEnabled;
     }
+
+    /// <summary>True when <c>documentFormattingProvider</c> is true or an options object.</summary>
+    public static bool SupportsDocumentFormatting(JsonNode? initializeResult)
+    {
+        var provider = initializeResult?["capabilities"]?["documentFormattingProvider"];
+        if (provider is null)
+            return false;
+
+        if (provider is JsonValue value && value.TryGetValue(out bool enabled))
+            return enabled;
+
+        return provider is JsonObject;
+    }
 }
 
 /// <summary>One incremental <c>textDocument/didChange</c> content change (LSP positions are 0-based).</summary>
