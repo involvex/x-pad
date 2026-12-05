@@ -4,6 +4,10 @@
 
 
 
+
+## 0.5.15 - 2026-12-05
+
+- feat(lsp): run command-only code actions via executeCommand
 ## 0.5.14 - 2026-12-03
 
 - feat(lsp): apply WorkspaceEdit create, rename, and delete
