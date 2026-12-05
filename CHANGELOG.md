@@ -5,6 +5,10 @@
 
 
 
+
+## 0.5.16 - 2026-12-05
+
+- feat(lsp): format document via textDocument/formatting
 ## 0.5.15 - 2026-12-05
 
 - feat(lsp): run command-only code actions via executeCommand
