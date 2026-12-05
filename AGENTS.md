@@ -107,7 +107,7 @@ PowerShell scripts live in `scripts/`: `publish-win-x64.ps1`,
 - Find / replace in open tabs (`Ctrl+Shift+F`): match case, whole word, regex, replace / replace all (500-hit cap)
 - Open Folder (`Ctrl+Shift+O`) + explorer sidebar; View → Explorer opens last workspace or home when none is open; find/replace in folder (`Ctrl+Shift+H`); excludes `.git` / `node_modules` / `bin` / `obj` / `.vs`; LSP `rootUri` follows the workspace folder
 - Optional autosave (prefs: interval seconds; 0 = off)
-- Word completion (`Ctrl+Space`) + optional stdio LSP (completion / hover / diagnostics + squiggles; F12 definition; Shift+F12 references; Ctrl+T workspace symbols with `workspaceSymbol/resolve` for URI-only hits; Ctrl+Shift+. outline; Ctrl+. code actions with WorkspaceEdit text edits + create/rename/delete files; Ctrl+Shift+R rename symbol)
+- Word completion (`Ctrl+Space`) + optional stdio LSP (completion / hover / diagnostics + squiggles; F12 definition; Shift+F12 references; Ctrl+T workspace symbols with `workspaceSymbol/resolve` for URI-only hits; Ctrl+Shift+. outline; Ctrl+. code actions with WorkspaceEdit text edits + create/rename/delete files + `workspace/executeCommand`; Ctrl+Shift+R rename symbol)
 - Optional AI ghost-text completions (default `Ctrl+Alt+Space`, Preferences → AI trigger key / Shortcuts; Tab accept) via OpenAI-compatible providers (Kilo Free = `kilo-auto/free` + Gateway API key; Ollama / custom); AI Debug dock (`Ctrl+Shift+D` / Preferences → AI debug mode); off by default
 - Encoding + BOM + CRLF/LF/CR preserved on save; re-decode from kept source bytes (UTF-8 / BOM / UTF-16 LE+BE / Latin-1)
 - Read-only mode (from file attributes + File menu toggle); status-bar `RO` indicator
@@ -169,3 +169,19 @@ Manual: tabs + dirty close, dark theme, syntax highlight, Find/Replace, find in 
 - Verify changes with `dotnet test` and the daily-driver smoke checklist above before calling
   work complete.
 - Keep this file and `README.md` in sync when scripts, dependencies, or workflows change.
+
+## Learned User Preferences
+
+- Prefer draft PRs from new `cursor/` feature branches; do not commit or push directly to `main`.
+- Usual ship path after merge: cut the release with `pwsh scripts/release.ps1` when that next step is suggested.
+- Prefer `/release-batch` cadence: one shippable batch, implement the attached plan, then open a draft PR.
+- Prefer Notepad++ / VS Code–style editing habits (e.g. find-next-of-selection, VS Code keybinding preset, VS Code–like AI ghost-text UX).
+- Keep dark UI as the default product look; Cursor rules for this repo were generated with the Hybrid approach.
+
+## Learned Workspace Facts
+
+- Public GitHub repo is `involvex/x-pad`; docs site is `site/` on GitHub Pages (`https://involvex.github.io/x-pad/`), including Store privacy at `site/privacy.html`.
+- Microsoft Store product id is `9P88NMM8F1WL`; Partner Center package identity has used `Einzelunternehmen.X-Pad` — same-version MSIX uploads with different contents fail validation, so bump the package version after content or publisher changes.
+- Portal-created in-progress Partner Center submissions block automated `msstore` publish until deleted in Partner Center.
+- Kilo AI completions use Gateway `https://api.kilo.ai/api/gateway` with model `kilo-auto/free`; auth needs the Gateway API key from app.kilo.ai Profile (not an extension session token).
+- Embedded ConPTY (`Iciclecreek.Avalonia.Terminal`) has repeatedly thrown unobserved `NullReferenceException` in `TerminalView.MaxScrollback` during process launch — keep terminal lifecycle defensive and watch for regressions.

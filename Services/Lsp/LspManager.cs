@@ -14,6 +14,9 @@ public sealed class LspManager : IAsyncDisposable
 
     public event Action<string, IReadOnlyList<LspDiagnostic>>? DiagnosticsReceived;
 
+    /// <summary>Forwarded from each <see cref="LspClient.ApplyEditRequested"/>.</summary>
+    public event Func<LspWorkspaceEdit, Task<bool>>? ApplyEditRequested;
+
     public LspManager(SettingsService settings, Func<string?>? workspaceRootProvider = null)
     {
         _settings = settings;
@@ -45,9 +48,19 @@ public sealed class LspManager : IAsyncDisposable
 
         client.DiagnosticsReceived += (uri, diagnostics) =>
             DiagnosticsReceived?.Invoke(uri, diagnostics);
+        client.ApplyEditRequested += OnClientApplyEditAsync;
 
         _clients[languageId] = client;
         return client;
+    }
+
+    private async Task<bool> OnClientApplyEditAsync(LspWorkspaceEdit edit)
+    {
+        var handler = ApplyEditRequested;
+        if (handler == null)
+            return false;
+
+        return await handler(edit);
     }
 
     public async Task ResetAsync()

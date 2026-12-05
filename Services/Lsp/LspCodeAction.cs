@@ -46,12 +46,22 @@ public sealed class LspWorkspaceEdit
     public IReadOnlyList<LspResourceOperation> ResourceOperations { get; init; } = [];
 }
 
+/// <summary>
+/// LSP <c>Command</c> for <c>workspace/executeCommand</c> (RPC to the language server, not a shell).
+/// </summary>
+public sealed class LspCommand
+{
+    public required string Command { get; init; }
+    public JsonArray? Arguments { get; init; }
+}
+
 public sealed class LspCodeAction
 {
     public required string Title { get; init; }
     public string? Kind { get; init; }
     public bool IsPreferred { get; init; }
     public LspWorkspaceEdit? Edit { get; init; }
+    public LspCommand? Command { get; init; }
     public bool HasCommandOnly { get; init; }
 
     /// <summary>

@@ -37,6 +37,8 @@ public sealed class LspClient : IAsyncDisposable
     private bool _supportsWorkspaceSymbol;
     private bool _supportsWorkspaceSymbolResolve;
     private readonly string _rootUri;
+    private int _applyEditInFlight;
+    private TaskCompletionSource _applyEditsIdle = NewIdleTcs();
 
     /// <summary>True when the server advertised incremental <c>textDocumentSync</c>.</summary>
     public bool SupportsIncrementalSync => _supportsIncrementalSync;
@@ -57,6 +59,14 @@ public sealed class LspClient : IAsyncDisposable
     public bool SupportsWorkspaceSymbolResolve => _supportsWorkspaceSymbolResolve;
 
     public event Action<string, IReadOnlyList<LspDiagnostic>>? DiagnosticsReceived;
+
+    /// <summary>
+    /// Invoked for server <c>workspace/applyEdit</c> requests. Return true when the edit applied.
+    /// </summary>
+    public event Func<LspWorkspaceEdit, Task<bool>>? ApplyEditRequested;
+
+    private static TaskCompletionSource NewIdleTcs() =>
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
 
     private LspClient(Process process, string rootUri)
     {
@@ -158,6 +168,11 @@ public sealed class LspClient : IAsyncDisposable
                 },
                 ["workspace"] = new JsonObject
                 {
+                    ["applyEdit"] = true,
+                    ["executeCommand"] = new JsonObject
+                    {
+                        ["dynamicRegistration"] = false
+                    },
                     ["symbol"] = new JsonObject
                     {
                         ["resolveSupport"] = new JsonObject
@@ -170,7 +185,7 @@ public sealed class LspClient : IAsyncDisposable
             ["clientInfo"] = new JsonObject
             {
                 ["name"] = "x-pad",
-                ["version"] = "0.5.0"
+                ["version"] = "0.5.15"
             }
         };
 
@@ -542,6 +557,46 @@ public sealed class LspClient : IAsyncDisposable
         }
     }
 
+    /// <summary>
+    /// <c>workspace/executeCommand</c> against the already-running language server (not a shell).
+    /// Returns a <see cref="LspWorkspaceEdit"/> when the result itself is an edit; otherwise null.
+    /// Servers may also push edits via <c>workspace/applyEdit</c> during this call.
+    /// </summary>
+    public async Task<LspWorkspaceEdit?> ExecuteCommandAsync(LspCommand command)
+    {
+        if (!_initialized || string.IsNullOrWhiteSpace(command.Command))
+            return null;
+
+        try
+        {
+            var parameters = new JsonObject
+            {
+                ["command"] = command.Command
+            };
+            if (command.Arguments != null)
+                parameters["arguments"] = command.Arguments.DeepClone();
+
+            var result = await RequestAsync("workspace/executeCommand", parameters);
+            return LspCodeActionParser.ParseWorkspaceEdit(result);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Wait until in-flight <c>workspace/applyEdit</c> handlers finish, or <paramref name="timeout"/> elapses.
+    /// </summary>
+    public async Task WaitForPendingApplyEditsAsync(TimeSpan timeout)
+    {
+        var idle = _applyEditsIdle.Task;
+        if (idle.IsCompleted)
+            return;
+
+        await Task.WhenAny(idle, Task.Delay(timeout));
+    }
+
     private static IReadOnlyList<LspCompletionItem> ParseCompletion(JsonNode? node)
     {
         if (node == null)
@@ -658,7 +713,7 @@ public sealed class LspClient : IAsyncDisposable
 
                 buffer.Write(readBuffer, 0, read);
                 while (TryConsumeMessage(buffer, out var message))
-                    HandleMessage(message);
+                    await HandleMessageAsync(message);
             }
         }
         catch
@@ -700,20 +755,29 @@ public sealed class LspClient : IAsyncDisposable
         return true;
     }
 
-    private void HandleMessage(JsonNode? message)
+    private async Task HandleMessageAsync(JsonNode? message)
     {
         if (message == null)
             return;
 
-        if (message["id"] != null && message["method"] == null)
+        var method = message["method"]?.GetValue<string>();
+        var idNode = message["id"];
+
+        // Client ← server response (our request)
+        if (idNode != null && method == null)
         {
-            var id = message["id"]!.GetValue<int>();
-            if (_pending.TryRemove(id, out var tcs))
+            if (TryGetPendingId(idNode, out var id) && _pending.TryRemove(id, out var tcs))
                 tcs.TrySetResult(message["result"]);
             return;
         }
 
-        var method = message["method"]?.GetValue<string>();
+        // Server → client request
+        if (idNode != null && method == "workspace/applyEdit")
+        {
+            await HandleApplyEditRequestAsync(idNode, message["params"]);
+            return;
+        }
+
         if (method == "textDocument/publishDiagnostics")
         {
             var parms = message["params"];
@@ -747,6 +811,70 @@ public sealed class LspClient : IAsyncDisposable
                 }
             }
             DiagnosticsReceived?.Invoke(uri, diagnostics);
+        }
+    }
+
+    private async Task HandleApplyEditRequestAsync(JsonNode idNode, JsonNode? parms)
+    {
+        BeginApplyEdit();
+        var applied = false;
+        try
+        {
+            var edit = LspCodeActionParser.ParseWorkspaceEdit(parms?["edit"]);
+            if (edit != null && ApplyEditRequested != null)
+            {
+                try
+                {
+                    applied = await ApplyEditRequested(edit);
+                }
+                catch
+                {
+                    applied = false;
+                }
+            }
+
+            await ReplyAsync(idNode, new JsonObject { ["applied"] = applied });
+        }
+        finally
+        {
+            EndApplyEdit();
+        }
+    }
+
+    private void BeginApplyEdit()
+    {
+        if (Interlocked.Increment(ref _applyEditInFlight) == 1)
+            _applyEditsIdle = NewIdleTcs();
+    }
+
+    private void EndApplyEdit()
+    {
+        if (Interlocked.Decrement(ref _applyEditInFlight) == 0)
+            _applyEditsIdle.TrySetResult();
+    }
+
+    private async Task ReplyAsync(JsonNode id, JsonNode result)
+    {
+        var message = new JsonObject
+        {
+            ["jsonrpc"] = "2.0",
+            ["id"] = id.DeepClone(),
+            ["result"] = result
+        };
+        await WriteAsync(message);
+    }
+
+    private static bool TryGetPendingId(JsonNode idNode, out int id)
+    {
+        id = 0;
+        try
+        {
+            id = idNode.GetValue<int>();
+            return true;
+        }
+        catch
+        {
+            return false;
         }
     }
 

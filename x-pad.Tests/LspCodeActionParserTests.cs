@@ -116,13 +116,90 @@ public class LspCodeActionParserTests
     public void ParseCodeActions_marks_command_only()
     {
         var json = JsonNode.Parse("""
-            [{"title":"Organize Imports","command":{"title":"Organize Imports","command":"editor.action.organizeImports"}}]
+            [{"title":"Organize Imports","command":{"title":"Organize Imports","command":"editor.action.organizeImports","arguments":[{"uri":"file:///a.ts"}]}}]
             """);
         var actions = LspCodeActionParser.ParseCodeActions(json);
         Assert.Single(actions);
         Assert.True(actions[0].HasCommandOnly);
         Assert.Null(actions[0].Edit);
+        var cmd = Assert.IsType<LspCommand>(actions[0].Command);
+        Assert.Equal("editor.action.organizeImports", cmd.Command);
+        var args = Assert.IsType<JsonArray>(cmd.Arguments);
+        Assert.Single(args);
         Assert.NotNull(actions[0].Raw);
+    }
+
+    [Fact]
+    public void ParseCodeActions_top_level_Command_shape()
+    {
+        var json = JsonNode.Parse("""
+            [{"title":"Organize Imports","command":"source.organizeImports","arguments":[1,"file:///a.ts"]}]
+            """);
+        var actions = LspCodeActionParser.ParseCodeActions(json);
+        Assert.Single(actions);
+        Assert.True(actions[0].HasCommandOnly);
+        var cmd = Assert.IsType<LspCommand>(actions[0].Command);
+        Assert.Equal("source.organizeImports", cmd.Command);
+        var args = Assert.IsType<JsonArray>(cmd.Arguments);
+        Assert.Equal(2, args.Count);
+    }
+
+    [Fact]
+    public void ParseCodeActions_keeps_edit_and_command()
+    {
+        var json = JsonNode.Parse("""
+            [{
+              "title":"Extract method",
+              "kind":"refactor.extract",
+              "edit":{"changes":{"file:///a.ts":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":1}},"newText":"x"}]}},
+              "command":{"title":"Rename","command":"editor.action.rename","arguments":[]}
+            }]
+            """);
+        var actions = LspCodeActionParser.ParseCodeActions(json);
+        Assert.Single(actions);
+        Assert.False(actions[0].HasCommandOnly);
+        Assert.NotNull(actions[0].Edit);
+        var cmd = Assert.IsType<LspCommand>(actions[0].Command);
+        Assert.Equal("editor.action.rename", cmd.Command);
+    }
+
+    [Fact]
+    public void ParseWorkspaceEdit_from_executeCommand_result()
+    {
+        var json = JsonNode.Parse("""
+            {
+              "changes":{
+                "file:///C:/src/a.ts":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"newText":"import x;\n"}]
+              }
+            }
+            """);
+
+        var edit = LspCodeActionParser.ParseWorkspaceEdit(json);
+        Assert.NotNull(edit);
+        Assert.Single(edit!.DocumentEdits);
+        Assert.Equal("import x;\n", edit.DocumentEdits[0].Edits[0].NewText);
+    }
+
+    [Fact]
+    public void ParseWorkspaceEdit_from_applyEdit_params()
+    {
+        var json = JsonNode.Parse("""
+            {
+              "edit":{
+                "documentChanges":[
+                  {"kind":"create","uri":"file:///C:/src/new.ts"},
+                  {"textDocument":{"uri":"file:///C:/src/new.ts","version":null},"edits":[{"range":{"start":{"line":0,"character":0},"end":{"line":0,"character":0}},"newText":"export {}\n"}]}
+                ]
+              }
+            }
+            """);
+
+        Assert.NotNull(json);
+        var edit = LspCodeActionParser.ParseWorkspaceEdit(json!["edit"]);
+        Assert.NotNull(edit);
+        Assert.Single(edit!.DocumentEdits);
+        Assert.Single(edit.ResourceOperations);
+        Assert.Equal(LspResourceOperationKind.Create, edit.ResourceOperations[0].Kind);
     }
 
     [Fact]
