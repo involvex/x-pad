@@ -12,7 +12,12 @@ public sealed class CodeActionListItem
     public required LspCodeAction Action { get; init; }
     public required string Title { get; init; }
     public required string Subtitle { get; init; }
-    public bool CanApply => Action.Edit != null;
+
+    /// <summary>True when the action can be applied after optional resolve / executeCommand.</summary>
+    public bool CanApply =>
+        Action.Edit != null ||
+        Action.Command != null ||
+        Action.Raw != null;
 }
 
 public partial class CodeActionsWindow : Window
@@ -32,9 +37,7 @@ public partial class CodeActionsWindow : Window
         {
             Action = a,
             Title = a.Title,
-            Subtitle = a.Edit != null
-                ? (string.IsNullOrWhiteSpace(a.Kind) ? "Apply edit" : a.Kind!)
-                : "Command only — not supported yet"
+            Subtitle = DescribeAction(a)
         }).ToList();
 
         var list = this.FindControl<ListBox>("ActionsList");
@@ -82,5 +85,16 @@ public partial class CodeActionsWindow : Window
 
         Result = item.Action;
         Close(item.Action);
+    }
+
+    private static string DescribeAction(LspCodeAction action)
+    {
+        if (action.Edit != null && action.Command != null)
+            return string.IsNullOrWhiteSpace(action.Kind) ? "Edit + command" : action.Kind!;
+        if (action.Edit != null)
+            return string.IsNullOrWhiteSpace(action.Kind) ? "Apply edit" : action.Kind!;
+        if (action.Command != null)
+            return string.IsNullOrWhiteSpace(action.Kind) ? "Run command" : action.Kind!;
+        return string.IsNullOrWhiteSpace(action.Kind) ? "Resolve…" : action.Kind!;
     }
 }

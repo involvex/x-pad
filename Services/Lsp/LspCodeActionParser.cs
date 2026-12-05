@@ -148,27 +148,13 @@ public static class LspCodeActionParser
         if (node == null)
             return null;
 
-        // Command-only item: { title, command } without edit
         var title = node["title"]?.GetValue<string>();
         if (string.IsNullOrWhiteSpace(title))
             return null;
 
         var raw = node.DeepClone();
         var edit = ParseWorkspaceEdit(node["edit"]);
-        var hasCommand = node["command"] != null;
-        if (edit == null && !hasCommand)
-        {
-            // Some servers return Command shape at top level
-            if (node["command"] is JsonValue)
-            {
-                return new LspCodeAction
-                {
-                    Title = title!,
-                    HasCommandOnly = true,
-                    Raw = raw
-                };
-            }
-        }
+        var command = ParseCommand(node);
 
         return new LspCodeAction
         {
@@ -176,9 +162,60 @@ public static class LspCodeActionParser
             Kind = node["kind"]?.GetValue<string>(),
             IsPreferred = node["isPreferred"]?.GetValue<bool>() == true,
             Edit = edit,
-            HasCommandOnly = edit == null && hasCommand,
+            Command = command,
+            HasCommandOnly = edit == null && command != null,
             Raw = raw
         };
+    }
+
+    /// <summary>
+    /// Parse an LSP <c>Command</c> from a CodeAction (<c>command</c> object) or a top-level
+    /// Command item (<c>command</c> string + optional <c>arguments</c>).
+    /// </summary>
+    public static LspCommand? ParseCommand(JsonNode? node)
+    {
+        if (node == null)
+            return null;
+
+        var commandNode = node["command"];
+        if (commandNode is JsonValue commandValue)
+        {
+            var name = commandValue.GetValue<string>();
+            if (string.IsNullOrWhiteSpace(name))
+                return null;
+
+            return new LspCommand
+            {
+                Command = name,
+                Arguments = CloneArguments(node["arguments"] as JsonArray)
+            };
+        }
+
+        if (commandNode is JsonObject commandObj)
+        {
+            var name = commandObj["command"]?.GetValue<string>();
+            if (string.IsNullOrWhiteSpace(name))
+                return null;
+
+            return new LspCommand
+            {
+                Command = name,
+                Arguments = CloneArguments(commandObj["arguments"] as JsonArray)
+            };
+        }
+
+        return null;
+    }
+
+    private static JsonArray? CloneArguments(JsonArray? arguments)
+    {
+        if (arguments == null)
+            return null;
+
+        if (arguments.DeepClone() is JsonArray clone)
+            return clone;
+
+        return null;
     }
 
     private static void AddEdits(

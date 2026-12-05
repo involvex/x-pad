@@ -46,6 +46,7 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly DispatcherTimer _statusRestoreTimer;
     private readonly List<ClosedTabSnapshot> _closedTabs = new();
     private readonly Dictionary<string, int> _recoverySavedVersions = new(StringComparer.Ordinal);
+    private readonly SemaphoreSlim _lspEditGate = new(1, 1);
     private const int MaxClosedTabs = 20;
     private int _untitledCount;
     private bool _autosaveRunning;
@@ -187,6 +188,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _settingsService = settings ?? new SettingsService();
         _lspManager = new LspManager(_settingsService, () => _workspace.Root);
         _lspManager.DiagnosticsReceived += OnLspDiagnostics;
+        _lspManager.ApplyEditRequested += OnLspApplyEditRequestedAsync;
         _fileTree = new FileTreeViewModel(
             _workspace,
             () => _settingsService.Current.WorkspaceExcludeNames is { Count: > 0 } names
@@ -2070,32 +2072,90 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
 
         var edit = picked.Edit;
-        if (edit == null && client.SupportsCodeActionResolve && picked.Raw != null)
+        var command = picked.Command;
+        if ((edit == null || command == null) &&
+            client.SupportsCodeActionResolve &&
+            picked.Raw != null)
         {
             StatusText = "Resolving code action…";
             var resolved = await client.ResolveCodeActionAsync(picked);
-            edit = resolved?.Edit;
+            if (resolved != null)
+            {
+                edit ??= resolved.Edit;
+                command ??= resolved.Command;
+            }
         }
 
-        if (edit == null)
+        if (edit == null && command == null)
         {
-            StatusText = picked.HasCommandOnly
-                ? "Command-only code actions are not supported yet"
-                : "Code action has no text edits";
+            StatusText = "Code action has no text edits or command";
             return;
         }
 
-        var result = await ApplyWorkspaceEditAsync(edit);
+        var docsTouched = 0;
+        var resourceOps = 0;
 
-        if (result.Errors.Count > 0)
+        // LSP: apply edit first, then execute command.
+        if (edit != null)
         {
-            StatusText = result.Errors[0];
-            return;
+            var result = await ApplyWorkspaceEditGuardedAsync(edit);
+            if (result.Errors.Count > 0)
+            {
+                StatusText = result.Errors[0];
+                return;
+            }
+
+            docsTouched += result.DocumentsTouched;
+            resourceOps += result.ResourceOperationsApplied;
         }
 
-        StatusText = result.DocumentsTouched == 1
+        if (command != null)
+        {
+            StatusText = $"Running: {picked.Title}…";
+            var commandEdit = await client.ExecuteCommandAsync(command);
+            if (commandEdit != null)
+            {
+                var result = await ApplyWorkspaceEditGuardedAsync(commandEdit);
+                if (result.Errors.Count > 0)
+                {
+                    StatusText = result.Errors[0];
+                    return;
+                }
+
+                docsTouched += result.DocumentsTouched;
+                resourceOps += result.ResourceOperationsApplied;
+            }
+
+            await client.WaitForPendingApplyEditsAsync(TimeSpan.FromSeconds(2));
+        }
+
+        var total = docsTouched + resourceOps;
+        StatusText = total <= 1
             ? $"Applied: {picked.Title}"
-            : $"Applied: {picked.Title} ({result.DocumentsTouched} files)";
+            : $"Applied: {picked.Title} ({Math.Max(docsTouched, 1)} file(s))";
+    }
+
+    private async Task<bool> OnLspApplyEditRequestedAsync(LspWorkspaceEdit edit)
+    {
+        // Read loop is off the UI thread; TextDocument / tabs must be touched on the UI thread.
+        return await Dispatcher.UIThread.InvokeAsync(async () =>
+        {
+            var result = await ApplyWorkspaceEditGuardedAsync(edit);
+            return result.Errors.Count == 0;
+        });
+    }
+
+    private async Task<LspApplyEditResult> ApplyWorkspaceEditGuardedAsync(LspWorkspaceEdit edit)
+    {
+        await _lspEditGate.WaitAsync();
+        try
+        {
+            return await ApplyWorkspaceEditAsync(edit);
+        }
+        finally
+        {
+            _lspEditGate.Release();
+        }
     }
 
     [RelayCommand]
@@ -2201,7 +2261,7 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
         }
 
-        var result = await ApplyWorkspaceEditAsync(edit);
+        var result = await ApplyWorkspaceEditGuardedAsync(edit);
 
         if (result.Errors.Count > 0)
         {
