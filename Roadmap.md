@@ -1,10 +1,9 @@
 # Roadmap
 
 ## Now
-- [ ] FEAT-003 Explorer write ops: new file/folder, rename, delete-to-recycle-bin, copy/move, context menu
+- [ ] FEAT-007 MainWindowViewModel decomposition (partial classes, no behavior change)
 
 ## Later
-- [ ] FEAT-007 MainWindowViewModel decomposition (partial classes, no behavior change)
 - [ ] FEAT-011 Find/replace in selection
 - [ ] FEAT-016 Portable mode
 - [ ] FEAT-018 tests for FileTreeViewModel + DockLayoutService/Sanitizer
@@ -28,4 +27,5 @@
 - [ ] FEAT-022 cross-platform printing, FEAT-024 settings import/export
 
 ## Done
+- [x] FEAT-003 Explorer write ops: new file/folder, rename, delete-to-recycle-bin, copy/move, context menu
 - [x] 0.5.x shipped (through 0.5.16)
