@@ -202,4 +202,17 @@ public class FileServiceTests
         service.DeleteToRecycleBin(path);
         Assert.False(File.Exists(path));
     }
+
+    [Fact]
+    public void DeleteToRecycleBin_permanently_deletes_off_windows()
+    {
+        if (OperatingSystem.IsWindows())
+            return;
+
+        var service = new FileService();
+        var path = Path.Combine(Path.GetTempPath(), "xpad-fs-del-" + Guid.NewGuid().ToString("N") + ".txt");
+        File.WriteAllText(path, "bye");
+        service.DeleteToRecycleBin(path);
+        Assert.False(File.Exists(path));
+    }
 }

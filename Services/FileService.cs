@@ -364,12 +364,15 @@ public class FileService
         throw new FileNotFoundException("Source path not found", source);
     }
 
-    /// <summary>Deletes a path, sending files to the recycle bin on Windows.</summary>
+    /// <summary>Deletes a path, sending to the recycle bin on Windows; permanent delete elsewhere.</summary>
     public void DeleteToRecycleBin(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         if (!OperatingSystem.IsWindows())
-            throw new PlatformNotSupportedException("Recycle bin delete is only supported on Windows.");
+        {
+            DeletePath(path, recursive: true, ignoreIfNotExists: false);
+            return;
+        }
 
         if (File.Exists(path))
         {
