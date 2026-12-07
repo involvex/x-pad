@@ -6,6 +6,14 @@
 
 
 
+
+## 0.5.17 - 2026-12-07
+
+- feat(editor): auto-reload clean files changed on disk
+- fix(explorer): fall back to permanent delete off Windows
+- feat(explorer): harden write ops and add FileTree/FileService tests
+- feat(explorer): write ops via context menu (new/rename/delete/copy/move)
+- docs: add feature suggestions and phased roadmap
 ## 0.5.16 - 2026-12-05
 
 - feat(lsp): format document via textDocument/formatting
