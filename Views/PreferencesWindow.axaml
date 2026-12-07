@@ -80,8 +80,13 @@
                             <CheckBox Content="Trim trailing whitespace on save" IsChecked="{Binding TrimTrailingWhitespaceOnSave}" />
                             <CheckBox Content="Ensure final newline on save" IsChecked="{Binding EnsureFinalNewlineOnSave}" />
                             <CheckBox Content="Backup on save (.bak)" IsChecked="{Binding BackupOnSave}" />
+                            <CheckBox Content="Auto-reload files changed on disk" IsChecked="{Binding AutoReloadExternalChanges}" />
                             <CheckBox Content="Minimize to tray" IsChecked="{Binding MinimizeToTray}" />
                         </StackPanel>
+                        <TextBlock Text="Clean tabs update in place; tabs with unsaved edits still ask."
+                                   Opacity="0.7"
+                                   FontSize="11"
+                                   TextWrapping="Wrap" />
                         <Grid ColumnDefinitions="160,*" ColumnSpacing="12">
                             <TextBlock Grid.Column="0" Text="Autosave (seconds)" VerticalAlignment="Center" />
                             <NumericUpDown Grid.Column="1"

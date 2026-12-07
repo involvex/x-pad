@@ -27,4 +27,32 @@ public class WordHighlightRendererTests
         renderer.Update(doc, 0);
         Assert.Equal(2, renderer.MatchCount);
     }
+
+    [Fact]
+    public void Update_skips_rescan_when_word_and_version_unchanged()
+    {
+        var doc = new TextDocument("alpha alpha beta");
+        var renderer = new WordHighlightRenderer();
+        renderer.Update(doc, 0);
+        Assert.Equal(1, renderer.ScanCount);
+        Assert.Equal(2, renderer.MatchCount);
+
+        // Same identifier, same document version (caret moved inside the word).
+        renderer.Update(doc, 2);
+        Assert.Equal(1, renderer.ScanCount);
+        Assert.Equal(2, renderer.MatchCount);
+    }
+
+    [Fact]
+    public void Update_rescans_when_document_changes()
+    {
+        var doc = new TextDocument("alpha alpha beta");
+        var renderer = new WordHighlightRenderer();
+        renderer.Update(doc, 0);
+        Assert.Equal(1, renderer.ScanCount);
+
+        doc.Insert(0, "z");
+        renderer.Update(doc, 1);
+        Assert.Equal(2, renderer.ScanCount);
+    }
 }

@@ -44,14 +44,17 @@ public partial class MainWindowViewModel : ViewModelBase
     private readonly DispatcherTimer _recoveryTimer;
     private readonly DispatcherTimer _sessionSaveTimer;
     private readonly DispatcherTimer _statusRestoreTimer;
+    private readonly DispatcherTimer _watcherDebounceTimer;
     private readonly List<ClosedTabSnapshot> _closedTabs = new();
     private readonly Dictionary<string, int> _recoverySavedVersions = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _pendingWatcherPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _deferredExternalCheckPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _acknowledgedMissingPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _lspEditGate = new(1, 1);
     private const int MaxClosedTabs = 20;
     private int _untitledCount;
     private bool _autosaveRunning;
     private int _externalChangeGate;
-    private int _watcherPromptGate;
     private bool _recoveryPromptScheduled;
     private string _statusBaseline = "Ready";
     private SessionState? _pendingSession;
@@ -243,6 +246,9 @@ public partial class MainWindowViewModel : ViewModelBase
 
         _sessionSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
         _sessionSaveTimer.Tick += (_, _) => FlushSaveSession(background: true);
+
+        _watcherDebounceTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(400) };
+        _watcherDebounceTimer.Tick += (_, _) => FlushPendingWatcherChecks();
 
         _fileWatcher.FileChanged += OnWatchedFileChanged;
         SyncFileWatchers();
@@ -3596,54 +3602,164 @@ public partial class MainWindowViewModel : ViewModelBase
             return;
 
         if (Interlocked.CompareExchange(ref _externalChangeGate, 1, 0) != 0)
+        {
+            _deferredExternalCheckPaths.Add(tab.FilePath);
             return;
+        }
 
         try
         {
-            var current = File.GetLastWriteTimeUtc(tab.FilePath);
-            if (current <= tab.LastWriteTimeUtc.Value.AddMilliseconds(50))
-                return;
-
-            var owner = GetHostWindow();
-            if (owner == null) return;
-
-            var messageWindow = new Window
-            {
-                Title = "File Changed",
-                Width = 420,
-                Height = 160,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                CanResize = false,
-                Content = BuildReloadPanel(tab, out var reload, out var keep)
-            };
-
-            var tcs = new TaskCompletionSource<bool>();
-            reload.Click += (_, _) => { tcs.TrySetResult(true); messageWindow.Close(); };
-            keep.Click += (_, _) => { tcs.TrySetResult(false); messageWindow.Close(); };
-            messageWindow.Closed += (_, _) => tcs.TrySetResult(false);
-
-            var dialogTask = messageWindow.ShowDialog(owner);
-            var shouldReload = await tcs.Task;
-            await dialogTask;
-            if (!shouldReload)
-            {
-                tab.LastWriteTimeUtc = current;
-                return;
-            }
-
-            var snapshot = await _fileService.ReadFileAsync(tab.FilePath);
-            tab.ApplySnapshot(snapshot, tab.FilePath, _settingsService.Current.InsertSpaces);
-            GetSelectedEditor()?.RefreshEditorOptions();
-            StatusText = $"Reloaded {Path.GetFileName(tab.FilePath)}";
-        }
-        catch
-        {
-            // Ignore race conditions
+            await CheckExternalChangeCoreAsync(tab);
         }
         finally
         {
             Interlocked.Exchange(ref _externalChangeGate, 0);
+            await DrainDeferredExternalChecksAsync();
         }
+    }
+
+    private async Task DrainDeferredExternalChecksAsync()
+    {
+        while (_deferredExternalCheckPaths.Count > 0)
+        {
+            var path = _deferredExternalCheckPaths.First();
+            _deferredExternalCheckPaths.Remove(path);
+            var tab = Tabs.FirstOrDefault(t =>
+                t.FilePath != null &&
+                string.Equals(t.FilePath, path, StringComparison.OrdinalIgnoreCase));
+            if (tab == null)
+                continue;
+
+            if (Interlocked.CompareExchange(ref _externalChangeGate, 1, 0) != 0)
+            {
+                _deferredExternalCheckPaths.Add(path);
+                return;
+            }
+
+            try
+            {
+                await CheckExternalChangeCoreAsync(tab);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _externalChangeGate, 0);
+            }
+        }
+    }
+
+    private async Task CheckExternalChangeCoreAsync(DocumentViewModel tab)
+    {
+        var path = tab.FilePath;
+        if (string.IsNullOrWhiteSpace(path) || tab.LastWriteTimeUtc == null)
+            return;
+
+        DateTime current;
+        bool exists;
+        try
+        {
+            (exists, current) = await Task.Run(() =>
+            {
+                if (!File.Exists(path))
+                    return (false, DateTime.MinValue);
+                return (true, File.GetLastWriteTimeUtc(path));
+            });
+        }
+        catch
+        {
+            return;
+        }
+
+        if (!exists)
+        {
+            if (_acknowledgedMissingPaths.Add(path))
+                StatusText = $"Missing on disk: {Path.GetFileName(path)}";
+            return;
+        }
+
+        _acknowledgedMissingPaths.Remove(path);
+
+        if (current <= tab.LastWriteTimeUtc.Value.AddMilliseconds(50))
+            return;
+
+        Models.FileSnapshot snapshot;
+        try
+        {
+            snapshot = await _fileService.ReadFileAsync(path);
+        }
+        catch
+        {
+            return;
+        }
+
+        var textIdentical = string.Equals(tab.Text, snapshot.Text, StringComparison.Ordinal);
+        var action = ExternalChangePolicy.Decide(
+            _settingsService.Current.AutoReloadExternalChanges,
+            tab.IsDirty,
+            textIdentical);
+
+        switch (action)
+        {
+            case ExternalChangeAction.IgnoreIdentical:
+                tab.LastWriteTimeUtc = snapshot.LastWriteTimeUtc;
+                return;
+
+            case ExternalChangeAction.Reload:
+                ApplyExternalReload(tab, snapshot, $"Updated {Path.GetFileName(path)} from disk");
+                return;
+
+            case ExternalChangeAction.Prompt:
+                await PromptExternalReloadAsync(tab, snapshot);
+                return;
+        }
+    }
+
+    private async Task PromptExternalReloadAsync(
+        DocumentViewModel tab,
+        FileSnapshot snapshot)
+    {
+        var owner = GetHostWindow();
+        if (owner == null)
+            return;
+
+        var messageWindow = new Window
+        {
+            Title = "File Changed",
+            Width = 420,
+            Height = 160,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            CanResize = false,
+            Content = BuildReloadPanel(tab, out var reload, out var keep)
+        };
+
+        var tcs = new TaskCompletionSource<bool>();
+        reload.Click += (_, _) => { tcs.TrySetResult(true); messageWindow.Close(); };
+        keep.Click += (_, _) => { tcs.TrySetResult(false); messageWindow.Close(); };
+        messageWindow.Closed += (_, _) => tcs.TrySetResult(false);
+
+        var dialogTask = messageWindow.ShowDialog(owner);
+        var shouldReload = await tcs.Task;
+        await dialogTask;
+        if (!shouldReload)
+        {
+            tab.LastWriteTimeUtc = snapshot.LastWriteTimeUtc;
+            return;
+        }
+
+        ApplyExternalReload(tab, snapshot, $"Reloaded {Path.GetFileName(tab.FilePath)}");
+    }
+
+    private void ApplyExternalReload(
+        DocumentViewModel tab,
+        FileSnapshot snapshot,
+        string status)
+    {
+        var editor = GetHostWindow()?.FindDocumentEditor(tab) ?? GetSelectedEditor();
+        var viewState = editor?.CaptureViewState();
+        tab.ApplySnapshot(snapshot, tab.FilePath!, _settingsService.Current.InsertSpaces);
+        editor?.RefreshEditorOptions();
+        if (viewState != null)
+            editor?.RestoreViewState(viewState);
+        StatusText = status;
     }
 
     private static StackPanel BuildReloadPanel(DocumentViewModel tab, out Button reload, out Button keep)
@@ -3989,26 +4105,34 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private void OnWatchedFileChanged(object? sender, string path)
     {
-        Dispatcher.UIThread.Post(async () =>
+        if (string.IsNullOrWhiteSpace(path))
+            return;
+
+        Dispatcher.UIThread.Post(() =>
         {
-            if (Interlocked.CompareExchange(ref _watcherPromptGate, 1, 0) != 0)
-                return;
-
-            try
-            {
-                var tab = Tabs.FirstOrDefault(t =>
-                    t.FilePath != null &&
-                    string.Equals(t.FilePath, path, StringComparison.OrdinalIgnoreCase));
-                if (tab == null)
-                    return;
-
-                await CheckExternalChangeAsync(tab);
-            }
-            finally
-            {
-                Interlocked.Exchange(ref _watcherPromptGate, 0);
-            }
+            _pendingWatcherPaths.Add(path);
+            _watcherDebounceTimer.Stop();
+            _watcherDebounceTimer.Start();
         });
+    }
+
+    private void FlushPendingWatcherChecks()
+    {
+        _watcherDebounceTimer.Stop();
+        if (_pendingWatcherPaths.Count == 0)
+            return;
+
+        var paths = _pendingWatcherPaths.ToArray();
+        _pendingWatcherPaths.Clear();
+
+        foreach (var path in paths)
+        {
+            var tab = Tabs.FirstOrDefault(t =>
+                t.FilePath != null &&
+                string.Equals(t.FilePath, path, StringComparison.OrdinalIgnoreCase));
+            if (tab != null)
+                _ = CheckExternalChangeAsync(tab);
+        }
     }
 
     private void PersistRecoverySnapshots()

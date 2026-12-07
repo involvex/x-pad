@@ -64,6 +64,9 @@ public partial class DocumentEditor : UserControl
     private int _lspCompletionVersion;
     private readonly List<LspContentChange> _pendingLspChanges = [];
     private bool _lspNeedsFullSync;
+    private DispatcherTimer? _lspChangeTimer;
+    private bool _lspChangeSendInFlight;
+    private bool _lspChangeDirtyDuringSend;
     private InlineGhostSuggestion? _ghostSuggestion;
     private int _ghostDocumentVersion = -1;
     private bool _ghostDisabledAcceptsTab;
@@ -417,6 +420,7 @@ public partial class DocumentEditor : UserControl
         UninstallGhostText();
         _wordHighlightTimer?.Stop();
         _aiIdleTimer?.Stop();
+        _lspChangeTimer?.Stop();
         _lspCompletionCts?.Cancel();
         _lspCompletionCts?.Dispose();
         _lspCompletionCts = null;
@@ -528,6 +532,16 @@ public partial class DocumentEditor : UserControl
             _ = RequestAiCompletionAsync(manual: false);
         };
 
+        _lspChangeTimer = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(300)
+        };
+        _lspChangeTimer.Tick += (_, _) =>
+        {
+            _lspChangeTimer.Stop();
+            _ = FlushLspChangeAsync();
+        };
+
         InstallGhostText();
         BindDocument();
         ApplySettings();
@@ -630,6 +644,88 @@ public partial class DocumentEditor : UserControl
     }
 
     public void RestorePendingCaret() => ApplyPendingCaretRestore();
+
+    /// <summary>Snapshot of caret and scroll for primary and secondary editors (split view).</summary>
+    public sealed class EditorViewState
+    {
+        public int PrimaryLine { get; init; } = 1;
+        public int PrimaryColumn { get; init; } = 1;
+        public double PrimaryVerticalOffset { get; init; }
+        public double PrimaryHorizontalOffset { get; init; }
+        public int? SecondaryLine { get; init; }
+        public int? SecondaryColumn { get; init; }
+        public double? SecondaryVerticalOffset { get; init; }
+        public double? SecondaryHorizontalOffset { get; init; }
+    }
+
+    public EditorViewState CaptureViewState()
+    {
+        if (_editor?.Document == null)
+            return new EditorViewState();
+
+        var caret = _editor.TextArea.Caret;
+        var scroll = _editor.TextArea.TextView.ScrollOffset;
+        int? secondaryLine = null;
+        int? secondaryColumn = null;
+        double? secondaryVertical = null;
+        double? secondaryHorizontal = null;
+
+        if (_editorSecondary?.Document != null && _document?.IsSplit == true)
+        {
+            var secondaryCaret = _editorSecondary.TextArea.Caret;
+            var secondaryScroll = _editorSecondary.TextArea.TextView.ScrollOffset;
+            secondaryLine = Math.Max(1, secondaryCaret.Line);
+            secondaryColumn = Math.Max(1, secondaryCaret.Column);
+            secondaryVertical = secondaryScroll.Y;
+            secondaryHorizontal = secondaryScroll.X;
+        }
+
+        return new EditorViewState
+        {
+            PrimaryLine = Math.Max(1, caret.Line),
+            PrimaryColumn = Math.Max(1, caret.Column),
+            PrimaryVerticalOffset = scroll.Y,
+            PrimaryHorizontalOffset = scroll.X,
+            SecondaryLine = secondaryLine,
+            SecondaryColumn = secondaryColumn,
+            SecondaryVerticalOffset = secondaryVertical,
+            SecondaryHorizontalOffset = secondaryHorizontal
+        };
+    }
+
+    public void RestoreViewState(EditorViewState state)
+    {
+        RestoreEditorView(_editor, state.PrimaryLine, state.PrimaryColumn,
+            state.PrimaryVerticalOffset, state.PrimaryHorizontalOffset);
+        if (_editorSecondary != null &&
+            state.SecondaryLine is int line &&
+            state.SecondaryColumn is int column &&
+            state.SecondaryVerticalOffset is double v &&
+            state.SecondaryHorizontalOffset is double h)
+        {
+            RestoreEditorView(_editorSecondary, line, column, v, h);
+        }
+
+        UpdateCaretStatus();
+    }
+
+    private static void RestoreEditorView(
+        TextEditor? editor,
+        int line,
+        int column,
+        double verticalOffset,
+        double horizontalOffset)
+    {
+        if (editor?.Document == null)
+            return;
+
+        line = Math.Clamp(line, 1, editor.Document.LineCount);
+        var docLine = editor.Document.GetLineByNumber(line);
+        column = Math.Clamp(column, 1, docLine.Length + 1);
+        editor.CaretOffset = editor.Document.GetOffset(line, column);
+        editor.ScrollToVerticalOffset(verticalOffset);
+        editor.ScrollToHorizontalOffset(horizontalOffset);
+    }
 
     private void ApplyPendingCaretRestore()
     {
@@ -930,7 +1026,22 @@ public partial class DocumentEditor : UserControl
             ClearGhostSuggestion(clearStatus: true);
         ScheduleFoldingUpdate();
         AccumulateLspChange(e);
-        _ = NotifyLspChangeAsync(version);
+        ScheduleLspChangeNotify();
+    }
+
+    private void ScheduleLspChangeNotify()
+    {
+        if (_lspChangeTimer == null || _document?.IsLargeFile == true)
+            return;
+
+        if (_lspChangeSendInFlight)
+        {
+            _lspChangeDirtyDuringSend = true;
+            return;
+        }
+
+        _lspChangeTimer.Stop();
+        _lspChangeTimer.Start();
     }
 
     private void AccumulateLspChange(DocumentChangeEventArgs e)
@@ -2454,30 +2565,40 @@ public partial class DocumentEditor : UserControl
         await client.DidOpenAsync(uri, languageId, _document.Text, _document.LspVersion);
     }
 
-    private async Task NotifyLspChangeAsync(int version)
+    private async Task FlushLspChangeAsync()
     {
-        await Task.Delay(300);
-        if (version != _changeVersion || _document == null || _lsp == null || _document.IsLargeFile)
+        if (_document == null || _lsp == null || _document.IsLargeFile)
             return;
 
-        var languageId = LanguageHelper.GetLspLanguageId(_document.FilePath);
-        var client = await _lsp.GetClientAsync(languageId, _document.FilePath);
-        if (client == null)
-            return;
+        _lspChangeSendInFlight = true;
+        _lspChangeDirtyDuringSend = false;
+        try
+        {
+            var languageId = LanguageHelper.GetLspLanguageId(_document.FilePath);
+            var client = await _lsp.GetClientAsync(languageId, _document.FilePath);
+            if (client == null)
+                return;
 
-        var uri = ToUri(_document.FilePath);
-        if (uri == null)
-            return;
+            var uri = ToUri(_document.FilePath);
+            if (uri == null)
+                return;
 
-        var needsFull = _lspNeedsFullSync || _pendingLspChanges.Count == 0;
-        var incremental = needsFull ? Array.Empty<LspContentChange>() : _pendingLspChanges.ToArray();
-        _pendingLspChanges.Clear();
-        _lspNeedsFullSync = false;
+            var needsFull = _lspNeedsFullSync || _pendingLspChanges.Count == 0;
+            var incremental = needsFull ? Array.Empty<LspContentChange>() : _pendingLspChanges.ToArray();
+            _pendingLspChanges.Clear();
+            _lspNeedsFullSync = false;
 
-        if (needsFull || !client.SupportsIncrementalSync)
-            await client.DidChangeAsync(uri, _document.Text, _document.LspVersion);
-        else
-            await client.DidChangeAsync(uri, _document.LspVersion, incremental, _document.Text);
+            if (needsFull || !client.SupportsIncrementalSync)
+                await client.DidChangeAsync(uri, _document.Text, _document.LspVersion);
+            else
+                await client.DidChangeAsync(uri, _document.LspVersion, incremental, _document.Text);
+        }
+        finally
+        {
+            _lspChangeSendInFlight = false;
+            if (_lspChangeDirtyDuringSend)
+                ScheduleLspChangeNotify();
+        }
     }
 
     private async Task CloseLspDocumentAsync()
