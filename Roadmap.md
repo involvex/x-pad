@@ -1,0 +1,31 @@
+# Roadmap
+
+## Now
+- [ ] FEAT-003 Explorer write ops: new file/folder, rename, delete-to-recycle-bin, copy/move, context menu
+
+## Later
+- [ ] FEAT-007 MainWindowViewModel decomposition (partial classes, no behavior change)
+- [ ] FEAT-011 Find/replace in selection
+- [ ] FEAT-016 Portable mode
+- [ ] FEAT-018 tests for FileTreeViewModel + DockLayoutService/Sanitizer
+- [ ] FEAT-001 True multi-cursor (prototype caret model first; feature-flag behind settings)
+- [ ] FEAT-006 Problems/Diagnostics dock
+- [ ] FEAT-008 LSP signature help
+- [ ] FEAT-002 Diff engine + side-by-side Compare view
+- [ ] FEAT-004 Named sessions + multi-root workspace roots
+- [ ] FEAT-005 completionItem/resolve, docs popup, LSP snippets
+- [ ] FEAT-009 foldingRange, documentHighlight, selectionRange
+- [ ] FEAT-023 (partial) multi-root workspace folder support
+- [ ] FEAT-013 custom themes / import TextMate themes
+- [ ] FEAT-017 English/German localization
+- [ ] FEAT-019 accessibility pass
+- [ ] FEAT-014 AI chat sidebar with diff-based accept/reject
+- [ ] FEAT-010 split editor
+- [ ] FEAT-020 minimap / sticky scroll / breadcrumbs
+- [ ] FEAT-012 macros
+- [ ] FEAT-015 spell checking
+- [ ] FEAT-021 plugin system
+- [ ] FEAT-022 cross-platform printing, FEAT-024 settings import/export
+
+## Done
+- [x] 0.5.x shipped (through 0.5.16)

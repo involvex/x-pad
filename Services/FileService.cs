@@ -285,6 +285,127 @@ public class FileService
             throw new FileNotFoundException("Path not found", path);
     }
 
+    /// <summary>Creates a directory (and parents). No-op if it already exists.</summary>
+    public void CreateDirectory(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        Directory.CreateDirectory(path);
+    }
+
+    /// <summary>Copies a file or directory tree. Overwrites when <paramref name="overwrite"/> is true.</summary>
+    public void CopyPath(string source, string destination, bool overwrite)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(source);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destination);
+        if (File.Exists(source))
+        {
+            var dir = Path.GetDirectoryName(destination);
+            if (!string.IsNullOrWhiteSpace(dir))
+                Directory.CreateDirectory(dir);
+            File.Copy(source, destination, overwrite);
+            return;
+        }
+        if (Directory.Exists(source))
+        {
+            CopyDirectory(source, destination, overwrite);
+            return;
+        }
+        throw new FileNotFoundException("Source path not found", source);
+    }
+
+    private static void CopyDirectory(string source, string destination, bool overwrite)
+    {
+        Directory.CreateDirectory(destination);
+        foreach (var file in Directory.EnumerateFiles(source))
+        {
+            var name = Path.GetFileName(file);
+            File.Copy(file, Path.Combine(destination, name), overwrite);
+        }
+        foreach (var dir in Directory.EnumerateDirectories(source))
+        {
+            var name = Path.GetFileName(dir);
+            CopyDirectory(dir, Path.Combine(destination, name), overwrite);
+        }
+    }
+
+    /// <summary>Moves a file or directory. Overwrites the destination when requested.</summary>
+    public void MovePath(string source, string destination, bool overwrite)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(source);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destination);
+        if (File.Exists(source))
+        {
+            var dir = Path.GetDirectoryName(destination);
+            if (!string.IsNullOrWhiteSpace(dir))
+                Directory.CreateDirectory(dir);
+            if (File.Exists(destination))
+            {
+                if (!overwrite)
+                    throw new IOException($"Destination already exists: {destination}");
+                File.Delete(destination);
+            }
+            File.Move(source, destination);
+            return;
+        }
+        if (Directory.Exists(source))
+        {
+            if (Directory.Exists(destination))
+            {
+                if (!overwrite)
+                    throw new IOException($"Destination already exists: {destination}");
+                Directory.Delete(destination, recursive: true);
+            }
+            var parent = Path.GetDirectoryName(destination);
+            if (!string.IsNullOrWhiteSpace(parent))
+                Directory.CreateDirectory(parent);
+            Directory.Move(source, destination);
+            return;
+        }
+        throw new FileNotFoundException("Source path not found", source);
+    }
+
+    /// <summary>Deletes a path, sending files to the recycle bin on Windows.</summary>
+    public void DeleteToRecycleBin(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        if (OperatingSystem.IsWindows())
+        {
+            if (File.Exists(path))
+            {
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(
+                    path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                return;
+            }
+            if (Directory.Exists(path))
+            {
+                Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(
+                    path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+                return;
+            }
+            throw new FileNotFoundException("Path not found", path);
+        }
+        DeletePath(path, recursive: true, ignoreIfNotExists: false);
+    }
+
+    /// <summary>Returns true when <paramref name="path"/> is inside <paramref name="root"/>.</summary>
+    public static bool IsInsideRoot(string root, string path)
+    {
+        if (string.IsNullOrWhiteSpace(root) || string.IsNullOrWhiteSpace(path))
+            return false;
+        try
+        {
+            var fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            var fullPath = Path.GetFullPath(path);
+            return fullPath.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase);
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     private static bool LooksLikeUtf16Le(byte[] bytes)
     {
         if (bytes.Length < 4 || bytes.Length % 2 != 0)

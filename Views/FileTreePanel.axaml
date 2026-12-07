@@ -20,9 +20,24 @@
                    Text="Open a folder (Ctrl+Shift+O)"
                    IsVisible="{Binding !HasWorkspace}" />
         <TreeView ItemsSource="{Binding Roots}"
+                  SelectedItem="{Binding SelectedNode, Mode=TwoWay}"
                   DoubleTapped="OnTreeDoubleTapped"
                   KeyDown="OnTreeKeyDown"
                   IsVisible="{Binding HasWorkspace}">
+            <TreeView.ContextMenu>
+                <ContextMenu>
+                    <MenuItem Header="New File" Command="{Binding NewFileCommand}" CommandParameter="{Binding SelectedNode}" />
+                    <MenuItem Header="New Folder" Command="{Binding NewFolderCommand}" CommandParameter="{Binding SelectedNode}" />
+                    <Separator />
+                    <MenuItem Header="Rename" Command="{Binding RenameCommand}" CommandParameter="{Binding SelectedNode}" />
+                    <MenuItem Header="Delete" Command="{Binding DeleteCommand}" CommandParameter="{Binding SelectedNode}" />
+                    <Separator />
+                    <MenuItem Header="Copy" Command="{Binding CopyCommand}" CommandParameter="{Binding SelectedNode}" />
+                    <MenuItem Header="Paste" Command="{Binding PasteCommand}" CommandParameter="{Binding SelectedNode}" />
+                    <Separator />
+                    <MenuItem Header="Refresh" Command="{Binding RefreshCommand}" />
+                </ContextMenu>
+            </TreeView.ContextMenu>
             <TreeView.ItemTemplate>
                 <TreeDataTemplate ItemsSource="{Binding Children}"
                                   DataType="vm:FileTreeNode">
