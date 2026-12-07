@@ -180,6 +180,8 @@ public partial class FileTreeViewModel : ViewModelBase
     {
         if (node == null || string.IsNullOrWhiteSpace(RootPath))
             return;
+        if (node.Path.Equals(RootPath, StringComparison.OrdinalIgnoreCase))
+            return;
         EnsureRootSafety(node.Path);
         // Simple rename: append " (renamed)" suffix to avoid UI prompt dependency.
         // Real rename-with-prompt is handled by the view via a future dialog; keep service call here.
@@ -259,21 +261,12 @@ public partial class FileTreeViewModel : ViewModelBase
             target = Path.Combine(dir, $"{baseName} ({i}){ext}");
             i++;
         }
-        if (PendingSource.IsDirectory)
-        {
-            if (PendingIsMove)
-                _fileService.MovePath(PendingSource.Path, target, overwrite: false);
-            else
-                _fileService.CopyPath(PendingSource.Path, target, overwrite: false);
-        }
+        if (PendingIsMove)
+            _fileService.MovePath(PendingSource.Path, target, overwrite: false);
         else
-        {
-            if (PendingIsMove)
-                _fileService.MovePath(PendingSource.Path, target, overwrite: false);
-            else
-                _fileService.CopyPath(PendingSource.Path, target, overwrite: false);
-        }
+            _fileService.CopyPath(PendingSource.Path, target, overwrite: false);
         PendingSource = null;
+        PendingIsMove = false;
         if (parent != null)
             parent.IsExpanded = true;
         Reload();

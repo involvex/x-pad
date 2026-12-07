@@ -4,7 +4,7 @@ $root = Split-Path $PSScriptRoot -Parent
 Set-Location $root
 
 Write-Host "== test (workspace + disk search) =="
-dotnet test -v q --filter "FullyQualifiedName~WorkspaceServiceTests|FullyQualifiedName~DiskSearchTests|FullyQualifiedName~DiskReplaceTests|FullyQualifiedName~CliArgsTests"
+dotnet test -v q --filter "FullyQualifiedName~WorkspaceServiceTests|FullyQualifiedName~DiskSearchTests|FullyQualifiedName~DiskReplaceTests|FullyQualifiedName~CliArgsTests|FullyQualifiedName~FileTreeViewModelTests"
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $exe = Join-Path $root "bin\Debug\net10.0\xpad.exe"

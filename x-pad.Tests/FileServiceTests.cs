@@ -96,4 +96,110 @@ public class FileServiceTests
                 File.Delete(path);
         }
     }
+
+    [Fact]
+    public void CreateDirectory_creates_nested_parents()
+    {
+        var service = new FileService();
+        var root = Path.Combine(Path.GetTempPath(), "xpad-fs-" + Guid.NewGuid().ToString("N"));
+        var nested = Path.Combine(root, "a", "b", "c");
+        try
+        {
+            service.CreateDirectory(nested);
+            Assert.True(Directory.Exists(nested));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void CopyPath_copies_file_and_directory()
+    {
+        var service = new FileService();
+        var root = Path.Combine(Path.GetTempPath(), "xpad-fs-copy-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(Path.Combine(root, "src"));
+            File.WriteAllText(Path.Combine(root, "src", "a.txt"), "hello");
+            Directory.CreateDirectory(Path.Combine(root, "src", "sub"));
+            File.WriteAllText(Path.Combine(root, "src", "sub", "b.txt"), "world");
+
+            service.CopyPath(
+                Path.Combine(root, "src", "a.txt"),
+                Path.Combine(root, "dst-file", "a.txt"),
+                overwrite: false);
+            Assert.Equal("hello", File.ReadAllText(Path.Combine(root, "dst-file", "a.txt")));
+
+            service.CopyPath(
+                Path.Combine(root, "src"),
+                Path.Combine(root, "dst-dir"),
+                overwrite: false);
+            Assert.Equal("world", File.ReadAllText(Path.Combine(root, "dst-dir", "sub", "b.txt")));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void MovePath_moves_file()
+    {
+        var service = new FileService();
+        var root = Path.Combine(Path.GetTempPath(), "xpad-fs-move-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            Directory.CreateDirectory(root);
+            var src = Path.Combine(root, "a.txt");
+            var dst = Path.Combine(root, "moved", "a.txt");
+            File.WriteAllText(src, "x");
+
+            service.MovePath(src, dst, overwrite: false);
+
+            Assert.False(File.Exists(src));
+            Assert.True(File.Exists(dst));
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+                Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void IsInsideRoot_accepts_root_and_descendants_rejects_outside()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "xpad-fs-root-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(root);
+        try
+        {
+            Assert.True(FileService.IsInsideRoot(root, root));
+            Assert.True(FileService.IsInsideRoot(root, Path.Combine(root, "child.txt")));
+            Assert.True(FileService.IsInsideRoot(root, Path.Combine(root, "a", "b")));
+            Assert.False(FileService.IsInsideRoot(root, Path.Combine(Path.GetTempPath(), "other-" + Guid.NewGuid().ToString("N"))));
+            Assert.False(FileService.IsInsideRoot(root, ""));
+            Assert.False(FileService.IsInsideRoot("", root));
+        }
+        finally
+        {
+            Directory.Delete(root, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void DeleteToRecycleBin_removes_file_on_windows()
+    {
+        if (!OperatingSystem.IsWindows())
+            return;
+
+        var service = new FileService();
+        var path = Path.Combine(Path.GetTempPath(), "xpad-fs-del-" + Guid.NewGuid().ToString("N") + ".txt");
+        File.WriteAllText(path, "bye");
+        service.DeleteToRecycleBin(path);
+        Assert.False(File.Exists(path));
+    }
 }

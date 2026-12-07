@@ -368,36 +368,43 @@ public class FileService
     public void DeleteToRecycleBin(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        if (OperatingSystem.IsWindows())
+        if (!OperatingSystem.IsWindows())
+            throw new PlatformNotSupportedException("Recycle bin delete is only supported on Windows.");
+
+        if (File.Exists(path))
         {
-            if (File.Exists(path))
-            {
-                Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(
-                    path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
-                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-                return;
-            }
-            if (Directory.Exists(path))
-            {
-                Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(
-                    path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
-                    Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
-                return;
-            }
-            throw new FileNotFoundException("Path not found", path);
+            Microsoft.VisualBasic.FileIO.FileSystem.DeleteFile(
+                path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+            return;
         }
-        DeletePath(path, recursive: true, ignoreIfNotExists: false);
+
+        if (Directory.Exists(path))
+        {
+            Microsoft.VisualBasic.FileIO.FileSystem.DeleteDirectory(
+                path, Microsoft.VisualBasic.FileIO.UIOption.OnlyErrorDialogs,
+                Microsoft.VisualBasic.FileIO.RecycleOption.SendToRecycleBin);
+            return;
+        }
+
+        throw new FileNotFoundException("Path not found", path);
     }
 
-    /// <summary>Returns true when <paramref name="path"/> is inside <paramref name="root"/>.</summary>
+    /// <summary>
+    /// Returns true when <paramref name="path"/> is the workspace root or a descendant of it.
+    /// </summary>
     public static bool IsInsideRoot(string root, string path)
     {
         if (string.IsNullOrWhiteSpace(root) || string.IsNullOrWhiteSpace(path))
             return false;
         try
         {
-            var fullRoot = Path.GetFullPath(root).TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) + Path.DirectorySeparatorChar;
+            var fullRootTrimmed = Path.GetFullPath(root)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            var fullRoot = fullRootTrimmed + Path.DirectorySeparatorChar;
             var fullPath = Path.GetFullPath(path);
+            if (fullPath.Equals(fullRootTrimmed, StringComparison.OrdinalIgnoreCase))
+                return true;
             return fullPath.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase);
         }
         catch
