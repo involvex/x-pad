@@ -100,6 +100,9 @@ public partial class PreferencesViewModel : ViewModelBase
     private bool backupOnSave = true;
 
     [ObservableProperty]
+    private bool autoReloadExternalChanges = true;
+
+    [ObservableProperty]
     private int autosaveIntervalSeconds;
 
     [ObservableProperty]
@@ -192,6 +195,7 @@ public partial class PreferencesViewModel : ViewModelBase
         TrimTrailingWhitespaceOnSave = settings.TrimTrailingWhitespaceOnSave;
         EnsureFinalNewlineOnSave = settings.EnsureFinalNewlineOnSave;
         BackupOnSave = settings.BackupOnSave;
+        AutoReloadExternalChanges = settings.AutoReloadExternalChanges;
         AutosaveIntervalSeconds = settings.AutosaveIntervalSeconds;
         MinimizeToTray = settings.MinimizeToTray;
         Theme = ThemeChoices.Contains(settings.Theme) ? settings.Theme : "Dark";
@@ -226,6 +230,7 @@ public partial class PreferencesViewModel : ViewModelBase
             TrimTrailingWhitespaceOnSave = TrimTrailingWhitespaceOnSave,
             EnsureFinalNewlineOnSave = EnsureFinalNewlineOnSave,
             BackupOnSave = BackupOnSave,
+            AutoReloadExternalChanges = AutoReloadExternalChanges,
             AutosaveIntervalSeconds = AutosaveIntervalSeconds,
             MinimizeToTray = MinimizeToTray,
             Theme = Theme,

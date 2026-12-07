@@ -93,7 +93,7 @@ PowerShell scripts live in `scripts/`: `publish-win-x64.ps1`,
 
 - Tabbed editing with dirty close prompts, tab × / middle-click / Ctrl+Tab / move tab / reopen closed (`Ctrl+Shift+T`); File → New Window (`Ctrl+Shift+N`) for a second window with its own tabs
 - AvaloniaEdit: line numbers, TextMate highlighting, SearchPanel, folding (fold/unfold all), zoom, indent guides, font family prefs
-- Status-bar language override (TextMate) + encoding / EOL / Tabs↔Spaces cycle; external-change prompt on focus, tab switch, and file watcher
+- Status-bar language override (TextMate) + encoding / EOL / Tabs↔Spaces cycle; external-change handling on focus, tab switch, and file watcher (Preferences → Saving: auto-reload clean tabs; dirty tabs still prompt)
 - Per-buffer indent: detect tabs vs spaces from leading whitespace; Tab + auto-indent follow the buffer (prefs default for new/empty)
 - Per-tab word wrap (`Alt+Z`); Preferences Word Wrap is the default for new tabs only
 - Bracket match/jump, word highlight, multi-occurrence edit, select line (`Ctrl+L`), auto-indent, line/block comments (follow language override; HTML/XML `<!-- -->`)

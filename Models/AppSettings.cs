@@ -18,6 +18,11 @@ public sealed class AppSettings
     public bool TrimTrailingWhitespaceOnSave { get; set; } = true;
     public bool EnsureFinalNewlineOnSave { get; set; } = true;
     public bool BackupOnSave { get; set; } = true;
+    /// <summary>
+    /// When true, clean buffers reload automatically when the file changes on disk
+    /// (VS Code-style). Dirty buffers always prompt. When false, always prompt.
+    /// </summary>
+    public bool AutoReloadExternalChanges { get; set; } = true;
     /// <summary>Autosave interval in seconds for dirty files with a path. 0 disables.</summary>
     public int AutosaveIntervalSeconds { get; set; }
     /// <summary>

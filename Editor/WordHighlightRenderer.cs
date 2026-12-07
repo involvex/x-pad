@@ -17,31 +17,60 @@ public sealed class WordHighlightRenderer : IBackgroundRenderer
     private static readonly IBrush Fill = new SolidColorBrush(Color.FromArgb(55, 180, 180, 80));
 
     private readonly List<TextSegment> _segments = [];
+    private ITextSourceVersion? _cachedDocumentVersion;
+    private string? _cachedWord;
+    private int _scanCount;
 
     public KnownLayer Layer => KnownLayer.Selection;
 
     public int MatchCount => _segments.Count;
 
+    /// <summary>Number of full document scans performed (for tests).</summary>
+    public int ScanCount => _scanCount;
+
     public void Clear()
     {
         _segments.Clear();
+        _cachedDocumentVersion = null;
+        _cachedWord = null;
     }
 
     public void Update(TextDocument? document, int caretOffset)
     {
-        _segments.Clear();
         if (document == null || document.TextLength == 0)
+        {
+            Clear();
             return;
+        }
 
         if (document.TextLength > MaxDocumentLength)
+        {
+            Clear();
             return;
+        }
 
         caretOffset = Math.Clamp(caretOffset, 0, document.TextLength);
         var word = GetWordAt(document, caretOffset);
         if (word == null || word.Value.Length < 2)
+        {
+            Clear();
             return;
+        }
 
         var needle = word.Value.Text;
+        var version = document.Version;
+        if (_cachedDocumentVersion != null &&
+            version != null &&
+            _cachedDocumentVersion.BelongsToSameDocumentAs(version) &&
+            _cachedDocumentVersion.CompareAge(version) == 0 &&
+            string.Equals(needle, _cachedWord, StringComparison.Ordinal))
+            return;
+
+        _segments.Clear();
+        _scanCount++;
+        _cachedDocumentVersion = version;
+        _cachedWord = needle;
+
         var needleLen = needle.Length;
         var from = 0;
         while (from < document.TextLength && _segments.Count < MaxMatches)
