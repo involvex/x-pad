@@ -1,7 +1,6 @@
 # Roadmap
 
 ## Now
-- [ ] FEAT-007 MainWindowViewModel decomposition (partial classes, no behavior change)
 
 ## Later
 - [ ] FEAT-011 Find/replace in selection
@@ -27,5 +26,6 @@
 - [ ] FEAT-022 cross-platform printing, FEAT-024 settings import/export
 
 ## Done
+- [x] FEAT-007 MainWindowViewModel decomposition into File/Search/Lsp/Edit/View/Session partials (no behavior change)
 - [x] FEAT-003 Explorer write ops: new file/folder, rename, delete-to-recycle-bin, copy/move, context menu
-- [x] 0.5.x shipped (through 0.5.16)
+- [x] 0.5.x shipped (through 0.5.17)
