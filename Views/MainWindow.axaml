@@ -165,6 +165,7 @@
                 <MenuItem Header="Find Pre_vious" Command="{Binding FindPreviousCommand}" InputGesture="Shift+F3" />
                 <MenuItem Header="Find Next of _Selection" Command="{Binding FindNextOfSelectionCommand}" InputGesture="Ctrl+F3" />
                 <MenuItem Header="Find Previous of S_election" Command="{Binding FindPreviousOfSelectionCommand}" InputGesture="Ctrl+Shift+F3" />
+                <MenuItem Header="Find in Se_lection" Command="{Binding FindInSelectionCommand}" InputGesture="Alt+L" />
                 <MenuItem Header="_Replace..." Command="{Binding ReplaceCommand}" InputGesture="Ctrl+H" />
                 <MenuItem Header="Find in Open _Tabs..." Command="{Binding FindInOpenTabsCommand}" InputGesture="Ctrl+Shift+F" />
                 <MenuItem Header="Find in Fol_der..." Command="{Binding FindInFolderCommand}" InputGesture="Ctrl+Shift+H" />

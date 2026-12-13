@@ -81,6 +81,7 @@ public class KeyBindingCatalogTests
         Assert.Equal("Ctrl+T", KeyBindingCatalog.ResolveGesture("GoToSymbolInWorkspace", null));
         Assert.Equal("Ctrl+F3", KeyBindingCatalog.ResolveGesture("FindNextOfSelection", null));
         Assert.Equal("Ctrl+Shift+F3", KeyBindingCatalog.ResolveGesture("FindPreviousOfSelection", null));
+        Assert.Equal("Alt+L", KeyBindingCatalog.ResolveGesture("FindInSelection", null));
         Assert.Null(KeyBindingCatalog.ValidateOverrides(KeyBindingCatalog.VsCodePreset));
     }
 

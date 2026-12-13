@@ -42,6 +42,9 @@ public partial class DocumentEditor : UserControl
     private ColumnDefinition? _secondaryColumn;
     private RowDefinition? _secondaryRow;
     private SearchPanel? _searchPanel;
+    private bool _findInSelection;
+    private int _findSelectionOffset;
+    private int _findSelectionLength;
     private CompletionWindow? _completionWindow;
     private FoldingManager? _foldingManager;
     private TextDocument? _foldingDocument;
@@ -103,12 +106,35 @@ public partial class DocumentEditor : UserControl
 
     public void OpenReplace() => OpenSearchPanel(replaceMode: true);
 
+    public bool IsFindInSelection => _findInSelection;
+
+    /// <summary>
+    /// Toggle find/replace limited to a captured selection.
+    /// Enabling with an empty selection fails and leaves the mode off.
+    /// </summary>
+    public bool TryToggleFindInSelection()
+    {
+        if (_findInSelection)
+        {
+            ClearFindInSelection();
+            return true;
+        }
+
+        return TryEnableFindInSelectionFromCurrentSelection();
+    }
+
     private void OpenSearchPanel(bool replaceMode)
     {
         if (_searchPanel == null || _editor == null)
             return;
 
-        SeedSearchPatternFromSelection();
+        var selected = _editor.SelectedText;
+        var multiLine = !string.IsNullOrEmpty(selected) && selected.Contains('\n');
+        if (multiLine)
+            TryEnableFindInSelectionFromCurrentSelection();
+        else
+            SeedSearchPatternFromSelection();
+
         _searchPanel.IsReplaceMode = replaceMode;
         // Focus the editor first so SearchPanel wiring is active, then defer
         // Reactivate until after the panel template creates PART_searchTextBox.
@@ -137,6 +163,12 @@ public partial class DocumentEditor : UserControl
             _searchPanel.Open();
         }
 
+        if (_findInSelection)
+        {
+            FindNextInSelection();
+            return;
+        }
+
         _searchPanel.FindNext();
     }
 
@@ -155,7 +187,101 @@ public partial class DocumentEditor : UserControl
             _searchPanel.Open();
         }
 
+        if (_findInSelection)
+        {
+            FindPreviousInSelection();
+            return;
+        }
+
         _searchPanel.FindPrevious();
+    }
+
+    public int ReplaceAllInSelection()
+    {
+        if (!_findInSelection || _searchPanel == null || _editor?.Document == null)
+            return 0;
+        if (_document?.IsReadOnly == true)
+            return 0;
+
+        var result = SelectionScopedSearch.ReplaceAll(
+            _editor.Document,
+            _searchPanel.SearchPattern ?? string.Empty,
+            _searchPanel.ReplacePattern ?? string.Empty,
+            _findSelectionOffset,
+            _findSelectionLength,
+            matchCase: _searchPanel.MatchCase,
+            wholeWords: _searchPanel.WholeWords,
+            useRegex: _searchPanel.UseRegex);
+
+        if (result.Count > 0)
+        {
+            _findSelectionLength = Math.Max(0, _findSelectionLength + result.NetDelta);
+            ClampFindSelectionRange();
+        }
+
+        return result.Count;
+    }
+
+    public bool ReplaceNextInSelection()
+    {
+        if (!_findInSelection || _searchPanel == null || _editor?.Document == null)
+            return false;
+        if (_document?.IsReadOnly == true)
+            return false;
+
+        var pattern = _searchPanel.SearchPattern ?? string.Empty;
+        if (string.IsNullOrEmpty(pattern))
+            return false;
+
+        var selStart = _editor.SelectionStart;
+        var selLength = _editor.SelectionLength;
+        var delta = SelectionScopedSearch.TryReplaceAt(
+            _editor.Document,
+            pattern,
+            _searchPanel.ReplacePattern ?? string.Empty,
+            _findSelectionOffset,
+            _findSelectionLength,
+            selStart,
+            selLength,
+            matchCase: _searchPanel.MatchCase,
+            wholeWords: _searchPanel.WholeWords,
+            useRegex: _searchPanel.UseRegex);
+
+        if (delta == null)
+        {
+            // Current selection is not a match — jump to next inside the range, then retry once.
+            if (!FindNextInSelection())
+                return false;
+            selStart = _editor.SelectionStart;
+            selLength = _editor.SelectionLength;
+            delta = SelectionScopedSearch.TryReplaceAt(
+                _editor.Document,
+                pattern,
+                _searchPanel.ReplacePattern ?? string.Empty,
+                _findSelectionOffset,
+                _findSelectionLength,
+                selStart,
+                selLength,
+                matchCase: _searchPanel.MatchCase,
+                wholeWords: _searchPanel.WholeWords,
+                useRegex: _searchPanel.UseRegex);
+            if (delta == null)
+                return false;
+        }
+
+        _findSelectionLength = Math.Max(0, _findSelectionLength + delta.Value);
+        ClampFindSelectionRange();
+        var from = selStart + selLength + delta.Value;
+        SelectScopedMatch(SelectionScopedSearch.FindNext(
+            _editor.Document,
+            pattern,
+            _findSelectionOffset,
+            _findSelectionLength,
+            from,
+            matchCase: _searchPanel.MatchCase,
+            wholeWords: _searchPanel.WholeWords,
+            useRegex: _searchPanel.UseRegex));
+        return true;
     }
 
     private void SeedSearchPatternFromSelection()
@@ -166,6 +292,160 @@ public partial class DocumentEditor : UserControl
         var selected = _editor.SelectedText;
         if (!string.IsNullOrEmpty(selected) && !selected.Contains('\n') && selected.Length < 200)
             _searchPanel.SearchPattern = selected;
+    }
+
+    private bool TryEnableFindInSelectionFromCurrentSelection()
+    {
+        if (_editor == null || _editor.SelectionLength <= 0)
+            return false;
+
+        _findSelectionOffset = _editor.SelectionStart;
+        _findSelectionLength = _editor.SelectionLength;
+        _findInSelection = true;
+        ClampFindSelectionRange();
+        return _findInSelection && _findSelectionLength > 0;
+    }
+
+    private void ClearFindInSelection()
+    {
+        _findInSelection = false;
+        _findSelectionOffset = 0;
+        _findSelectionLength = 0;
+    }
+
+    private void ClampFindSelectionRange()
+    {
+        if (_editor?.Document == null)
+        {
+            ClearFindInSelection();
+            return;
+        }
+
+        var textLength = _editor.Document.TextLength;
+        _findSelectionOffset = Math.Clamp(_findSelectionOffset, 0, textLength);
+        var end = Math.Clamp(_findSelectionOffset + _findSelectionLength, 0, textLength);
+        _findSelectionLength = Math.Max(0, end - _findSelectionOffset);
+        if (_findSelectionLength <= 0)
+            ClearFindInSelection();
+    }
+
+    private bool FindNextInSelection()
+    {
+        if (_searchPanel == null || _editor?.Document == null || !_findInSelection)
+            return false;
+
+        ClampFindSelectionRange();
+        if (!_findInSelection)
+            return false;
+
+        var from = _editor.SelectionStart + _editor.SelectionLength;
+        var match = SelectionScopedSearch.FindNext(
+            _editor.Document,
+            _searchPanel.SearchPattern ?? string.Empty,
+            _findSelectionOffset,
+            _findSelectionLength,
+            from,
+            matchCase: _searchPanel.MatchCase,
+            wholeWords: _searchPanel.WholeWords,
+            useRegex: _searchPanel.UseRegex);
+        return SelectScopedMatch(match);
+    }
+
+    private bool FindPreviousInSelection()
+    {
+        if (_searchPanel == null || _editor?.Document == null || !_findInSelection)
+            return false;
+
+        ClampFindSelectionRange();
+        if (!_findInSelection)
+            return false;
+
+        var before = _editor.SelectionStart;
+        var match = SelectionScopedSearch.FindPrevious(
+            _editor.Document,
+            _searchPanel.SearchPattern ?? string.Empty,
+            _findSelectionOffset,
+            _findSelectionLength,
+            before,
+            matchCase: _searchPanel.MatchCase,
+            wholeWords: _searchPanel.WholeWords,
+            useRegex: _searchPanel.UseRegex);
+        return SelectScopedMatch(match);
+    }
+
+    private bool SelectScopedMatch(SelectionScopedSearch.Match? match)
+    {
+        if (match == null || _editor == null)
+            return false;
+
+        _editor.Select(match.Value.StartOffset, match.Value.Length);
+        _editor.TextArea.Caret.BringCaretToView();
+        return true;
+    }
+
+    private void InstallFindInSelectionCommandOverrides()
+    {
+        if (_searchPanel == null)
+            return;
+
+        // Prefer our scoped handlers when find-in-selection is on so panel
+        // Replace / Find chords cannot mutate text outside the captured range.
+        _searchPanel.CommandBindings.Insert(0, new RoutedCommandBinding(
+            SearchCommands.FindNext,
+            (_, e) =>
+            {
+                if (!_findInSelection) return;
+                FindNextInSelection();
+                e.Handled = true;
+            },
+            (_, e) =>
+            {
+                if (!_findInSelection) return;
+                e.CanExecute = true;
+                e.Handled = true;
+            }));
+        _searchPanel.CommandBindings.Insert(0, new RoutedCommandBinding(
+            SearchCommands.FindPrevious,
+            (_, e) =>
+            {
+                if (!_findInSelection) return;
+                FindPreviousInSelection();
+                e.Handled = true;
+            },
+            (_, e) =>
+            {
+                if (!_findInSelection) return;
+                e.CanExecute = true;
+                e.Handled = true;
+            }));
+        _searchPanel.CommandBindings.Insert(0, new RoutedCommandBinding(
+            SearchCommands.ReplaceNext,
+            (_, e) =>
+            {
+                if (!_findInSelection) return;
+                ReplaceNextInSelection();
+                e.Handled = true;
+            },
+            (_, e) =>
+            {
+                if (!_findInSelection) return;
+                e.CanExecute = _searchPanel is { IsReplaceMode: true } && _document?.IsReadOnly != true;
+                e.Handled = true;
+            }));
+        _searchPanel.CommandBindings.Insert(0, new RoutedCommandBinding(
+            SearchCommands.ReplaceAll,
+            (_, e) =>
+            {
+                if (!_findInSelection) return;
+                ReplaceAllInSelection();
+                e.Handled = true;
+            },
+            (_, e) =>
+            {
+                if (!_findInSelection) return;
+                e.CanExecute = _searchPanel is { IsReplaceMode: true } && _document?.IsReadOnly != true;
+                e.Handled = true;
+            }));
     }
 
     /// <summary>
@@ -476,6 +756,7 @@ public partial class DocumentEditor : UserControl
         }
         ApplyEditorSurfaceColors();
         _searchPanel = SearchPanel.Install(_editor);
+        InstallFindInSelectionCommandOverrides();
         // Amber wash that stays visible on dark TextMate themes.
         _editor.SearchResultsBrush =
             new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(96, 255, 196, 64));
