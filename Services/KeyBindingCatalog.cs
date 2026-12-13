@@ -39,6 +39,7 @@ public static class KeyBindingCatalog
         new("FindPrevious", "Find previous", "Shift+F3", "FindPreviousCommand"),
         new("FindNextOfSelection", "Find next of selection", "Ctrl+F3", "FindNextOfSelectionCommand"),
         new("FindPreviousOfSelection", "Find previous of selection", "Ctrl+Shift+F3", "FindPreviousOfSelectionCommand"),
+        new("FindInSelection", "Find in selection", "Alt+L", "FindInSelectionCommand"),
         new("FindInOpenTabs", "Find in open tabs", "Ctrl+Shift+F", "FindInOpenTabsCommand"),
         new("FindInFolder", "Find in folder", "Ctrl+Shift+H", "FindInFolderCommand"),
         new("GoToLine", "Go to line", "Ctrl+G", "GoToLineCommand"),

@@ -3,7 +3,6 @@
 ## Now
 
 ## Later
-- [ ] FEAT-011 Find/replace in selection
 - [ ] FEAT-016 Portable mode
 - [ ] FEAT-018 tests for FileTreeViewModel + DockLayoutService/Sanitizer
 - [ ] FEAT-001 True multi-cursor (prototype caret model first; feature-flag behind settings)
@@ -26,6 +25,7 @@
 - [ ] FEAT-022 cross-platform printing, FEAT-024 settings import/export
 
 ## Done
+- [x] FEAT-011 Find/replace in selection (`Alt+L`; multi-line selection auto-enables; presets still Later)
 - [x] FEAT-007 MainWindowViewModel decomposition into File/Search/Lsp/Edit/View/Session partials (no behavior change)
 - [x] FEAT-003 Explorer write ops: new file/folder, rename, delete-to-recycle-bin, copy/move, context menu
 - [x] 0.5.x shipped (through 0.5.17)

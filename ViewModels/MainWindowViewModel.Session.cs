@@ -404,6 +404,7 @@ public partial class MainWindowViewModel
             Entry("Edit: Find Previous", "Shift+F3", "Edit", () => { FindPrevious(); return Task.CompletedTask; }),
             Entry("Edit: Find Next of Selection", "Ctrl+F3", "Edit", () => { FindNextOfSelection(); return Task.CompletedTask; }),
             Entry("Edit: Find Previous of Selection", "Ctrl+Shift+F3", "Edit", () => { FindPreviousOfSelection(); return Task.CompletedTask; }),
+            Entry("Edit: Find in Selection", "Alt+L", "Edit", () => { FindInSelection(); return Task.CompletedTask; }),
             Entry("Edit: Replace…", "Ctrl+H", "Edit", () => { Replace(); return Task.CompletedTask; }),
             Entry("Edit: Find in Open Tabs…", "Ctrl+Shift+F", "Edit", () => FindInOpenTabs()),
             Entry("Edit: Invert Selection", null, "Edit", () => { InvertSelection(); return Task.CompletedTask; }),

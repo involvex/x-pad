@@ -88,6 +88,32 @@ public partial class MainWindowViewModel
     }
 
     [RelayCommand]
+    private void FindInSelection()
+    {
+        var editor = GetSelectedEditor();
+        if (editor == null)
+            return;
+
+        var wasOn = editor.IsFindInSelection;
+        var ok = editor.TryToggleFindInSelection();
+        if (!wasOn && !ok)
+        {
+            StatusText = "Select text to find in selection";
+            return;
+        }
+
+        if (editor.IsFindInSelection)
+        {
+            editor.OpenFind();
+            StatusText = "Find in selection";
+        }
+        else
+        {
+            StatusText = "Find in selection off";
+        }
+    }
+
+    [RelayCommand]
     private void Replace()
     {
         GetSelectedEditor()?.OpenReplace();
