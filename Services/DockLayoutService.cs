@@ -11,12 +11,15 @@ public sealed class DockLayoutService
     private readonly string _path;
     private readonly DockSerializer _serializer = new();
 
-    public DockLayoutService()
+    public DockLayoutService() : this(null)
     {
-        _path = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "XPad",
-            "layout.json");
+    }
+
+    public DockLayoutService(string? layoutPath)
+    {
+        _path = string.IsNullOrWhiteSpace(layoutPath)
+            ? AppPaths.LayoutPath
+            : layoutPath;
     }
 
     public string LayoutPath => _path;

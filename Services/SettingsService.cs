@@ -16,14 +16,24 @@ public class SettingsService
     private readonly string _settingsPath;
     private AppSettings _settings = new();
 
-    public SettingsService()
+    public SettingsService() : this(null)
     {
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        var dir = Path.Combine(appData, "XPad");
-        Directory.CreateDirectory(dir);
-        _settingsPath = Path.Combine(dir, "settings.json");
+    }
+
+    public SettingsService(string? settingsPath)
+    {
+        _settingsPath = string.IsNullOrWhiteSpace(settingsPath)
+            ? AppPaths.SettingsPath
+            : settingsPath;
+
+        var dir = Path.GetDirectoryName(_settingsPath);
+        if (!string.IsNullOrEmpty(dir))
+            Directory.CreateDirectory(dir);
+
         Load();
     }
+
+    public string SettingsPath => _settingsPath;
 
     public AppSettings Current => _settings;
 

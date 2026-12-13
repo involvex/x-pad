@@ -24,7 +24,7 @@ Built with **.NET 10**, **Avalonia UI**, and **AvaloniaEdit** (TextMate highligh
 - Backup on save (`.bak`), optional autosave
 - Format Document (`Shift+Alt+F`): external `$FILE` command when set, otherwise LSP `textDocument/formatting`; optional format on save
 
-Settings and recovery live under `%APPDATA%\XPad\` (`settings.json`, `session.json`, `layout.json`, `recovery/`). The main window uses a dockable layout (explorer, editor tabs, terminal); splitter positions and tool visibility are saved to `layout.json` on exit. Open document tabs come from `session.json` / your session, not from the dock layout file.
+Settings and recovery live under `%APPDATA%\XPad\` by default (`settings.json`, `session.json`, `layout.json`, `recovery/`, `crash.log`). For a portable install, create a `XPad-data` folder beside `xpad.exe` before first launch — unpackaged builds then use that folder instead. Creating `XPad-data` does not copy existing AppData files. Microsoft Store / MSIX installs always use AppData. The main window uses a dockable layout (explorer, editor tabs, terminal); splitter positions and tool visibility are saved to `layout.json` on exit. Open document tabs come from `session.json` / your session, not from the dock layout file.
 
 ## Run
 
@@ -103,12 +103,13 @@ Updates `<Version>` in `x-pad.csproj` (About panel), `package.json`, and `CHANGE
 
 ## Settings
 
-Stored under `%APPDATA%\XPad\`:
+Stored under `%APPDATA%\XPad\` (or `XPad-data\` beside the executable when that folder exists):
 
 - `settings.json` — editor prefs, LSP commands, recent files, update prefs
 - `session.json` — last open files + caret positions (and unsaved buffer text)
 - `layout.json` — dock splitter positions and tool panel state (not open file tabs)
 - `recovery/` — dirty/untitled buffer snapshots (cleared on clean exit)
+- `crash.log` — unexpected UI exceptions
 
 Preferences (`Ctrl+,`) use a sidebar: Editor, Saving, Appearance, Formatter, Language servers, AI, Shortcuts, Updates. Shortcut overrides are stored in `settings.json` (`KeyBindings`); blank/missing entries keep the built-in defaults. AI completions are off until you set a base URL / model (presets for Kilo Free and Ollama).
 
