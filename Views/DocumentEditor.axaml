@@ -63,6 +63,29 @@
                            Foreground="#A0A0A0"
                            Opacity="0.9"
                            ZIndex="1" />
+                <Border x:Name="SignatureHelpPopup"
+                        IsVisible="False"
+                        IsHitTestVisible="False"
+                        Background="#2D2D2D"
+                        BorderBrush="#454545"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="10,6"
+                        MaxWidth="560"
+                        ZIndex="3">
+                    <StackPanel Spacing="4">
+                        <TextBlock x:Name="SignatureHelpLabel"
+                                   FontFamily="Cascadia Code, Consolas, monospace"
+                                   FontSize="12"
+                                   Foreground="#E0E0E0"
+                                   TextWrapping="Wrap" />
+                        <TextBlock x:Name="SignatureHelpDocs"
+                                   FontSize="11"
+                                   Foreground="#A0A0A0"
+                                   TextWrapping="Wrap"
+                                   IsVisible="False" />
+                    </StackPanel>
+                </Border>
             </Canvas>
         </Grid>
 

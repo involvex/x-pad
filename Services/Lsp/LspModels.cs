@@ -57,6 +57,27 @@ public sealed class LspHover
     public object? Contents { get; set; }
 }
 
+public sealed class LspSignatureHelp
+{
+    public IReadOnlyList<LspSignatureInformation> Signatures { get; init; } = [];
+    public int ActiveSignature { get; init; }
+    public int ActiveParameter { get; init; }
+}
+
+public sealed class LspSignatureInformation
+{
+    public string Label { get; init; } = "";
+    public string? Documentation { get; init; }
+    public IReadOnlyList<LspParameterInformation> Parameters { get; init; } = [];
+    public int? ActiveParameter { get; init; }
+}
+
+public sealed class LspParameterInformation
+{
+    public string Label { get; init; } = "";
+    public string? Documentation { get; init; }
+}
+
 public sealed class LspPublishDiagnostics
 {
     [JsonPropertyName("uri")]

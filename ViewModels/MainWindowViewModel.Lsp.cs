@@ -19,6 +19,8 @@ public partial class MainWindowViewModel
     {
         Dispatcher.UIThread.Post(() =>
         {
+            ProblemsTool.Problems.SetDiagnostics(uri, diagnostics);
+
             if (SelectedTab?.FilePath == null)
                 return;
 
@@ -33,6 +35,29 @@ public partial class MainWindowViewModel
                     : $"Folder: {Path.GetFileName(_workspace.Root.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))}")
                 : $"{diagnostics.Count} diagnostic(s) — {diagnostics[0].Message}");
         });
+    }
+
+    private async Task NavigateToProblemAsync(ProblemEntry entry)
+    {
+        if (string.IsNullOrWhiteSpace(entry.FilePath) || !File.Exists(entry.FilePath))
+        {
+            StatusText = "Problem target not on disk";
+            return;
+        }
+
+        await OpenFileFromPath(entry.FilePath, entry.Line + 1, entry.Character + 1);
+        await Dispatcher.UIThread.InvokeAsync(() => { }, DispatcherPriority.Background);
+        var length = Math.Max(1, entry.EndCharacter - entry.Character);
+        if (entry.EndLine != entry.Line)
+            length = 1;
+        GetSelectedEditor()?.GoToMatch(entry.Line + 1, entry.Character + 1, length);
+        StatusText = $"Problem: {entry.FileName}:{entry.Line + 1}";
+    }
+
+    [RelayCommand]
+    private void TriggerSignatureHelp()
+    {
+        GetSelectedEditor()?.TriggerSignatureHelp();
     }
 
     [RelayCommand]

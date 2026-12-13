@@ -140,6 +140,12 @@ public partial class MainWindowViewModel
     }
 
     [RelayCommand]
+    private void ToggleProblems()
+    {
+        IsProblemsVisible = !IsProblemsVisible;
+    }
+
+    [RelayCommand]
     private void ToggleSplitVertical()
     {
         if (SelectedTab == null) return;

@@ -446,6 +446,8 @@ public partial class MainWindowViewModel
             Entry("View: Split Horizontal", null, "View", () => { ToggleSplitHorizontal(); return Task.CompletedTask; }),
             Entry("View: Toggle Terminal", "Ctrl+`", "View", () => { ToggleTerminal(); return Task.CompletedTask; }),
             Entry("View: Toggle AI Debug", null, "View", () => { ToggleAiDebug(); return Task.CompletedTask; }),
+            Entry("View: Toggle Problems", "Ctrl+Shift+M", "View", () => { ToggleProblems(); return Task.CompletedTask; }),
+            Entry("Edit: Trigger Signature Help", "Ctrl+Shift+Space", "Edit", () => { TriggerSignatureHelp(); return Task.CompletedTask; }),
             Entry("View: Toggle Bookmark", "Ctrl+F2", "View", () => { ToggleBookmark(); return Task.CompletedTask; }),
             Entry("View: Next Bookmark", "F2", "View", () => { NextBookmark(); return Task.CompletedTask; }),
             Entry("View: Previous Bookmark", "Shift+F2", "View", () => { PreviousBookmark(); return Task.CompletedTask; }),
