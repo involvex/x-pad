@@ -145,12 +145,8 @@ public partial class MainWindowViewModel
             return;
 
         var version = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "0.1.0";
-        var settingsPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "XPad", "settings.json");
-        var sessionPath = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "XPad", "session.json");
+        var settingsPath = AppPaths.SettingsPath;
+        var sessionPath = AppPaths.SessionPath;
 
         var dialog = new Window
         {

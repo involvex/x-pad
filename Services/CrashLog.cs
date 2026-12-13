@@ -14,11 +14,7 @@ public static class CrashLog
 
     private const int AttachParentProcess = -1;
 
-    public static string LogPath =>
-        Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "XPad",
-            "crash.log");
+    public static string LogPath => AppPaths.CrashLogPath;
 
     public static void Write(Exception ex, bool openConsole = true)
     {

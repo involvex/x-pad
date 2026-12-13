@@ -101,7 +101,8 @@ PowerShell scripts live in `scripts/`: `publish-win-x64.ps1`,
 - Command palette (`Ctrl+Shift+P`) for actions + recent files
 - Quick Open (`Ctrl+P`) for open tabs + recent files; Preferences Shortcuts include a VS Code preset
 - Session restore with selected tab + caret; dirty/untitled buffers round-trip via `session.json` on clean exit
-- Crash recovery for dirty/untitled buffers (`%APPDATA%/XPad/recovery/`); clean exit clears crash snapshots after session save
+- Crash recovery for dirty/untitled buffers (`recovery/` under the data directory); clean exit clears crash snapshots after session save
+- Portable mode: create `XPad-data` beside the executable (unpackaged only); otherwise `%APPDATA%/XPad/` — MSIX always uses AppData; no auto-migrate
 - Case/sort/join/trim + remove empty/duplicate lines; insert spaces vs tabs pref; trim + final newline on save; optional `.bak` backup on save
 - Format Document (`Shift+Alt+F`) / format on save: external `FormatCommand` with `$FILE` when set, else LSP document formatting; optional extension filter
 - Find / replace in open tabs (`Ctrl+Shift+F`): match case, whole word, regex, replace / replace all (500-hit cap)
@@ -113,9 +114,9 @@ PowerShell scripts live in `scripts/`: `publish-win-x64.ps1`,
 - Read-only mode (from file attributes + File menu toggle); status-bar `RO` indicator
 - Large-file guard (above 8 MB): plain open, skip folding / word completion / full-text LSP
 - Duplicate/move line, show whitespace, print (Windows), always on top
-- Session restore (`%APPDATA%/XPad/session.json`); dock chrome layout (`layout.json` via `DockLayoutService`, documents from `Tabs` ItemsSource only)
+- Session restore (`session.json` via `AppPaths`); dock chrome layout (`layout.json` via `DockLayoutService`, documents from `Tabs` ItemsSource only)
 - Dock.Avalonia shell: `DockControl` in `MainWindow`, explorer/terminal tools under `ViewModels/Dock/`, `DockLayoutSanitizer` strips saved documents on load
-- Settings / Preferences sidebar (`%APPDATA%/XPad/settings.json`) — Editor / Saving / Appearance / Formatter / LSP / AI / Shortcuts / Updates (`KeyBindings` overrides)
+- Settings / Preferences sidebar (`settings.json` via `AppPaths`) — Editor / Saving / Appearance / Formatter / LSP / AI / Shortcuts / Updates (`KeyBindings` overrides)
 - View menu: checkable toggles, grouped Split / Zoom / Tabs / Folding / Bookmarks / Theme; Encoding under File; Edit → Transform submenu
 - GitHub Releases updater (`Help → Check for Updates`, optional startup check); publish writes `xpad.install.json` for asset matching; MSIX/Store installs skip GitHub updates (`PackageIdentity`)
 - Windows single-instance + named-pipe file handoff; CLI open-or-create paths (`xpad --help`)
@@ -150,7 +151,7 @@ Manual: tabs + dirty close, dark theme, syntax highlight, Find/Replace, find in 
 - Route all file I/O through `FileService` so encoding round-trips stay correct.
 - Treat LSP servers as optional and configured in settings; missing servers are ignored.
 - Keep `x-pad.Tests/**` excluded from the WinExe project globs (`DefaultItemExcludes`).
-- Log UI exceptions to `%APPDATA%/XPad/crash.log` and handle them so the process stays up.
+- Log UI exceptions to `crash.log` under the data directory (`AppPaths`) and handle them so the process stays up.
 - Keep unit tests in `x-pad.Tests/` (xUnit) and run `dotnet test` before considering a change complete.
 
 ## Guidelines
@@ -159,7 +160,7 @@ Manual: tabs + dirty close, dark theme, syntax highlight, Find/Replace, find in 
   `Move-Item`); write files with tools rather than shell redirection when content has special characters.
 - Preserve the MVVM split: views in `Views/`, state and commands in `ViewModels/`, reusable
   logic in `Services/`, small helpers in `Editor/`, and data types in `Models/`.
-- Keep user data under `%APPDATA%/XPad/` (`settings.json`, `session.json`, `layout.json`, `recovery/`); do not
+- Keep user data under `AppPaths.DataDirectory` (`%APPDATA%/XPad/` or portable `XPad-data/`); do not
   hardcode per-user paths.
 - Route window shortcuts through `KeyBindingCatalog` / `KeyBindingApplier` (not hard-coded `Window.KeyBindings`).
 - Keep errors non-fatal for the user: degrade gracefully (e.g., missing LSP servers) and log

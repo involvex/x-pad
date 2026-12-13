@@ -24,7 +24,7 @@ public sealed class RecoveryEntry
     public DateTime SavedUtc { get; set; }
 }
 
-/// <summary>Persists dirty/untitled buffers under %APPDATA%/XPad/recovery.</summary>
+/// <summary>Persists dirty/untitled buffers under the app data <c>recovery/</c> folder.</summary>
 public sealed class RecoveryService
 {
     private readonly string _recoveryDir;
@@ -37,15 +37,9 @@ public sealed class RecoveryService
 
     public RecoveryService(string? recoveryDir)
     {
-        if (!string.IsNullOrWhiteSpace(recoveryDir))
-        {
-            _recoveryDir = recoveryDir;
-        }
-        else
-        {
-            var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-            _recoveryDir = Path.Combine(appData, "XPad", "recovery");
-        }
+        _recoveryDir = string.IsNullOrWhiteSpace(recoveryDir)
+            ? AppPaths.RecoveryDirectory
+            : recoveryDir;
 
         Directory.CreateDirectory(_recoveryDir);
         _cleanExitMarker = Path.Combine(Path.GetDirectoryName(_recoveryDir)!, "clean-exit");

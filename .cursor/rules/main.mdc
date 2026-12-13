@@ -13,7 +13,7 @@ alwaysApply: true
 **Stack:** .NET 10 (`net10.0`), Avalonia UI 12, AvaloniaEdit + TextMate, CommunityToolkit.Mvvm
 **UI:** Desktop Fluent theme; dark default; themes Dark / Light / System / Monokai / Hacker / AMOLED / GitHub
 **Tests:** xUnit in `x-pad.Tests/`
-**User data:** `%APPDATA%/XPad/` (`settings.json`, `session.json`, `layout.json`, `recovery/`, `crash.log`)
+**User data:** `%APPDATA%/XPad/` or portable `XPad-data/` beside the exe (`settings.json`, `session.json`, `layout.json`, `recovery/`, `crash.log` via `AppPaths`)
 
 ## Architecture (must preserve)
 
@@ -30,7 +30,7 @@ alwaysApply: true
 - All file I/O through `FileService` (encoding / BOM / EOL round-trip)
 - Shortcuts via `KeyBindingCatalog` / `KeyBindingApplier` (not hard-coded `Window.KeyBindings`)
 - Exclude `x-pad.Tests/**` from WinExe globs (`DefaultItemExcludes`)
-- Log UI exceptions to `%APPDATA%/XPad/crash.log`; keep the process up
+- Log UI exceptions to `crash.log` under `AppPaths.DataDirectory`; keep the process up
 - Degrade gracefully (missing LSP, optional AI); never hardcode per-user paths
 
 ## Role prompts (optional)

@@ -43,19 +43,13 @@ public class SessionService
 
     public SessionService(string? sessionPath)
     {
-        if (!string.IsNullOrWhiteSpace(sessionPath))
-        {
-            _sessionPath = sessionPath;
-            var dir = Path.GetDirectoryName(sessionPath);
-            if (!string.IsNullOrEmpty(dir))
-                Directory.CreateDirectory(dir);
-            return;
-        }
+        _sessionPath = string.IsNullOrWhiteSpace(sessionPath)
+            ? AppPaths.SessionPath
+            : sessionPath;
 
-        var appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        var xpadDir = Path.Combine(appData, "XPad");
-        Directory.CreateDirectory(xpadDir);
-        _sessionPath = Path.Combine(xpadDir, "session.json");
+        var dir = Path.GetDirectoryName(_sessionPath);
+        if (!string.IsNullOrEmpty(dir))
+            Directory.CreateDirectory(dir);
     }
 
     public void SaveSession(SessionState state)
