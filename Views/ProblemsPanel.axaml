@@ -1,0 +1,44 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:x_pad.ViewModels"
+             xmlns:svc="using:x_pad.Services"
+             x:Class="x_pad.Views.ProblemsPanel"
+             x:DataType="vm:ProblemsViewModel">
+    <DockPanel>
+        <StackPanel DockPanel.Dock="Top"
+                    Orientation="Horizontal"
+                    Spacing="8"
+                    Margin="8,6">
+            <TextBlock Text="Problems"
+                       FontWeight="SemiBold"
+                       VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Count, StringFormat={}{0}}"
+                       Opacity="0.7"
+                       FontSize="11"
+                       VerticalAlignment="Center" />
+            <ComboBox SelectedIndex="{Binding SeverityFilterIndex}"
+                      MinWidth="140"
+                      FontSize="11"
+                      VerticalAlignment="Center">
+                <ComboBoxItem Content="All severities" />
+                <ComboBoxItem Content="Errors" />
+                <ComboBoxItem Content="Errors + Warnings" />
+                <ComboBoxItem Content="Through Info" />
+                <ComboBoxItem Content="Through Hint" />
+            </ComboBox>
+        </StackPanel>
+        <ListBox ItemsSource="{Binding Items}"
+                 SelectedItem="{Binding SelectedProblem}"
+                 DoubleTapped="OnListDoubleTapped"
+                 KeyDown="OnListKeyDown"
+                 FontSize="12">
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="svc:ProblemEntry">
+                    <TextBlock Text="{Binding DisplayLine}"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="{Binding Message}" />
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+    </DockPanel>
+</UserControl>

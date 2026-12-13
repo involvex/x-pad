@@ -65,6 +65,9 @@ public partial class DocumentEditor : UserControl
     private readonly WordListCache _wordListCache = new();
     private CancellationTokenSource? _lspCompletionCts;
     private int _lspCompletionVersion;
+    private CancellationTokenSource? _signatureHelpCts;
+    private int _signatureHelpVersion;
+    private bool _signatureHelpVisible;
     private readonly List<LspContentChange> _pendingLspChanges = [];
     private bool _lspNeedsFullSync;
     private DispatcherTimer? _lspChangeTimer;
@@ -2066,6 +2069,9 @@ public partial class DocumentEditor : UserControl
             _ghostSuggestion is { IsVisible: true } ghost &&
             ghost.ShouldClearOnCaretMove(_editor.CaretOffset))
             ClearGhostSuggestion(clearStatus: true);
+
+        if (_signatureHelpVisible)
+            UpdateSignatureHelpPosition();
     }
 
     private void UpdateBracketHighlight()
@@ -2151,6 +2157,10 @@ public partial class DocumentEditor : UserControl
 
         ScheduleCaretSettledHighlights();
         _ = MaybeShowLspCompletionAsync(ch);
+        if (ch is '(' or ',')
+            _ = RequestSignatureHelpAsync(triggerCharacter: ch.ToString());
+        else if (_signatureHelpVisible && ch is ')' or ';' or '\n' or '\r')
+            HideSignatureHelp();
         ScheduleAutomaticAiCompletion();
     }
 
@@ -2314,6 +2324,13 @@ public partial class DocumentEditor : UserControl
     {
         if (e.Key == Key.Escape)
         {
+            if (_signatureHelpVisible)
+            {
+                HideSignatureHelp();
+                e.Handled = true;
+                return;
+            }
+
             if (_ghostSuggestion is { IsVisible: true })
             {
                 ClearGhostSuggestion(clearStatus: true);
@@ -2750,6 +2767,120 @@ public partial class DocumentEditor : UserControl
             };
             await dialog.ShowDialog(owner);
         });
+    }
+
+    public void TriggerSignatureHelp() => _ = RequestSignatureHelpAsync(triggerCharacter: null);
+
+    private async Task RequestSignatureHelpAsync(string? triggerCharacter)
+    {
+        if (_editor == null || _document == null || _lsp == null)
+            return;
+        if (_document.IsLargeFile || string.IsNullOrWhiteSpace(_document.FilePath))
+            return;
+
+        _signatureHelpCts?.Cancel();
+        _signatureHelpCts?.Dispose();
+        _signatureHelpCts = new CancellationTokenSource();
+        var ct = _signatureHelpCts.Token;
+        var version = ++_signatureHelpVersion;
+
+        try
+        {
+            await Task.Delay(80, ct);
+            if (version != _signatureHelpVersion || ct.IsCancellationRequested)
+                return;
+
+            var languageId = LanguageHelper.GetLspLanguageId(
+                LanguageHelper.GetProbePath(_document.FilePath, _document.LanguageOverrideExtension));
+            var client = await _lsp.GetClientAsync(languageId, _document.FilePath);
+            if (client == null || ct.IsCancellationRequested || version != _signatureHelpVersion)
+                return;
+
+            var uri = ToUri(_document.FilePath);
+            if (uri == null)
+                return;
+
+            var caret = _editor.TextArea.Caret;
+            var help = await client.SignatureHelpAsync(
+                uri,
+                caret.Line - 1,
+                caret.Column - 1,
+                triggerCharacter);
+            if (help == null || ct.IsCancellationRequested || version != _signatureHelpVersion)
+            {
+                if (triggerCharacter == null)
+                    HideSignatureHelp();
+                return;
+            }
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (version != _signatureHelpVersion)
+                    return;
+                ShowSignatureHelp(help);
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // Newer keystroke cancelled this request.
+        }
+    }
+
+    private void ShowSignatureHelp(LspSignatureHelp help)
+    {
+        if (_editor == null || SignatureHelpPopup == null || SignatureHelpLabel == null)
+            return;
+
+        SignatureHelpLabel.Text = LspSignatureHelpParser.FormatDisplay(help);
+        var docs = LspSignatureHelpParser.FormatDocumentation(help);
+        if (SignatureHelpDocs != null)
+        {
+            SignatureHelpDocs.Text = docs;
+            SignatureHelpDocs.IsVisible = !string.IsNullOrWhiteSpace(docs);
+        }
+
+        SignatureHelpPopup.IsVisible = true;
+        _signatureHelpVisible = true;
+        UpdateSignatureHelpPosition();
+        Dispatcher.UIThread.Post(UpdateSignatureHelpPosition, DispatcherPriority.Loaded);
+    }
+
+    private void HideSignatureHelp()
+    {
+        _signatureHelpCts?.Cancel();
+        if (SignatureHelpPopup != null)
+            SignatureHelpPopup.IsVisible = false;
+        _signatureHelpVisible = false;
+    }
+
+    private void UpdateSignatureHelpPosition()
+    {
+        if (_editor == null ||
+            SignatureHelpPopup == null ||
+            GhostOverlay == null ||
+            !_signatureHelpVisible)
+            return;
+
+        var textView = _editor.TextArea.TextView;
+        textView.EnsureVisualLines();
+        if (!textView.VisualLinesValid)
+            return;
+
+        var caret = _editor.TextArea.Caret;
+        var pos = new TextViewPosition(caret.Line, caret.Column);
+        var point = textView.GetVisualPosition(pos, VisualYPosition.LineBottom) - textView.ScrollOffset;
+        var inOverlay = textView.TranslatePoint(point, GhostOverlay);
+        if (inOverlay == null)
+            return;
+
+        SignatureHelpPopup.Measure(Size.Infinity);
+        var size = SignatureHelpPopup.DesiredSize;
+        var x = inOverlay.Value.X;
+        var y = inOverlay.Value.Y + 4;
+        var maxX = Math.Max(4, GhostOverlay.Bounds.Width - size.Width - 4);
+        var maxY = Math.Max(4, GhostOverlay.Bounds.Height - size.Height - 4);
+        Canvas.SetLeft(SignatureHelpPopup, Math.Clamp(x, 4, maxX));
+        Canvas.SetTop(SignatureHelpPopup, Math.Clamp(y, 4, maxY));
     }
 
     private void OnPointerWheelChanged(object? sender, PointerWheelEventArgs e)

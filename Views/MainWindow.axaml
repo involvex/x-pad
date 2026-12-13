@@ -181,6 +181,7 @@
                 <MenuItem Header="Document Out_line..." Command="{Binding ShowDocumentOutlineCommand}" InputGesture="Ctrl+Shift+." />
                 <MenuItem Header="Code _Actions..." Command="{Binding ShowCodeActionsCommand}" InputGesture="Ctrl+." />
                 <MenuItem Header="_Rename Symbol..." Command="{Binding RenameSymbolCommand}" InputGesture="Ctrl+Shift+R" />
+                <MenuItem Header="Signature _Help" Command="{Binding TriggerSignatureHelpCommand}" InputGesture="Ctrl+Shift+Space" />
             </MenuItem>
             <MenuItem Header="_View">
                 <MenuItem Header="_Explorer"
@@ -208,6 +209,11 @@
                          ToggleType="CheckBox"
                          IsChecked="{Binding IsDebugVisible, Mode=OneWay}"
                          Command="{Binding ToggleAiDebugCommand}" />
+                <MenuItem Header="_Problems"
+                         ToggleType="CheckBox"
+                         IsChecked="{Binding IsProblemsVisible, Mode=OneWay}"
+                         Command="{Binding ToggleProblemsCommand}"
+                         InputGesture="Ctrl+Shift+M" />
                 <MenuItem Header="_Split">
                     <MenuItem Header="_Vertical"
                              ToggleType="CheckBox"

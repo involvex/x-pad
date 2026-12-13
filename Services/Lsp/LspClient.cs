@@ -132,6 +132,18 @@ public sealed class LspClient : IAsyncDisposable
                         ["completionItem"] = new JsonObject { ["snippetSupport"] = false }
                     },
                     ["hover"] = new JsonObject(),
+                    ["signatureHelp"] = new JsonObject
+                    {
+                        ["signatureInformation"] = new JsonObject
+                        {
+                            ["documentationFormat"] = new JsonArray("plaintext", "markdown"),
+                            ["parameterInformation"] = new JsonObject
+                            {
+                                ["labelOffsetSupport"] = true
+                            }
+                        },
+                        ["contextSupport"] = true
+                    },
                     ["publishDiagnostics"] = new JsonObject(),
                     ["definition"] = new JsonObject
                     {
@@ -324,6 +336,46 @@ public sealed class LspClient : IAsyncDisposable
         });
 
         return ParseHover(result);
+    }
+
+    /// <summary>
+    /// <c>textDocument/signatureHelp</c>. Returns null when unsupported or empty.
+    /// </summary>
+    public async Task<LspSignatureHelp?> SignatureHelpAsync(
+        string uri,
+        int line,
+        int character,
+        string? triggerCharacter = null)
+    {
+        if (!_initialized)
+            return null;
+
+        var parms = new JsonObject
+        {
+            ["textDocument"] = new JsonObject { ["uri"] = uri },
+            ["position"] = new JsonObject { ["line"] = line, ["character"] = character }
+        };
+
+        if (!string.IsNullOrEmpty(triggerCharacter))
+        {
+            parms["context"] = new JsonObject
+            {
+                ["triggerKind"] = 2,
+                ["triggerCharacter"] = triggerCharacter,
+                ["isRetrigger"] = false
+            };
+        }
+        else
+        {
+            parms["context"] = new JsonObject
+            {
+                ["triggerKind"] = 1,
+                ["isRetrigger"] = false
+            };
+        }
+
+        var result = await RequestAsync("textDocument/signatureHelp", parms);
+        return LspSignatureHelpParser.Parse(result);
     }
 
     public async Task<IReadOnlyList<LspLocation>> DefinitionAsync(string uri, int line, int character)

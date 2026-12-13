@@ -143,6 +143,9 @@ public partial class MainWindowViewModel : ViewModelBase
     private bool isDebugVisible;
 
     [ObservableProperty]
+    private bool isProblemsVisible;
+
+    [ObservableProperty]
     private string theme = "Dark";
 
     public FileTreeViewModel FileTree => _fileTree;
@@ -152,6 +155,8 @@ public partial class MainWindowViewModel : ViewModelBase
     public TerminalToolViewModel TerminalTool { get; } = new();
 
     public DebugToolViewModel DebugTool { get; } = new();
+
+    public ProblemsToolViewModel ProblemsTool { get; } = new();
 
     public WorkspaceService Workspace => _workspace;
 
@@ -377,6 +382,15 @@ public partial class MainWindowViewModel : ViewModelBase
 
         if (!_syncingPanelVisibility && _dockFactory != null)
             EnsureTool(DebugTool, "TerminalToolDock", value);
+    }
+
+    partial void OnIsProblemsVisibleChanged(bool value)
+    {
+        if (!_suppressViewStatus)
+            SetTransientStatus(value ? "Problems shown" : "Problems hidden");
+
+        if (!_syncingPanelVisibility && _dockFactory != null)
+            EnsureTool(ProblemsTool, "TerminalToolDock", value);
     }
 
     partial void OnThemeChanged(string value)
@@ -1206,7 +1220,11 @@ public partial class MainWindowViewModel : ViewModelBase
             _dockFactory.ContextLocator["Explorer"] = () => ExplorerTool;
             _dockFactory.ContextLocator["Terminal"] = () => TerminalTool;
             _dockFactory.ContextLocator["AiDebug"] = () => DebugTool;
+            _dockFactory.ContextLocator["Problems"] = () => ProblemsTool;
         }
+
+        ProblemsTool.Problems.NavigateRequested -= OnProblemNavigateRequested;
+        ProblemsTool.Problems.NavigateRequested += OnProblemNavigateRequested;
 
         _dockFactory.DockableClosing += OnDockableClosing;
         _dockFactory.DockableClosed += OnDockableClosed;
@@ -1220,6 +1238,9 @@ public partial class MainWindowViewModel : ViewModelBase
         WireDocumentDockCreate();
         ApplyAiDebugModeFromSettings();
     }
+
+    private void OnProblemNavigateRequested(ProblemEntry entry) =>
+        _ = NavigateToProblemAsync(entry);
 
     private void WireDocumentDockCreate()
     {
@@ -1318,6 +1339,7 @@ public partial class MainWindowViewModel : ViewModelBase
         RegisterToolInDock("ExplorerToolDock", ExplorerTool);
         RegisterToolInDock("TerminalToolDock", TerminalTool);
         RegisterToolInDock("TerminalToolDock", DebugTool);
+        RegisterToolInDock("TerminalToolDock", ProblemsTool);
     }
 
     private void RegisterToolInDock(string dockId, Tool tool)
@@ -1366,6 +1388,7 @@ public partial class MainWindowViewModel : ViewModelBase
             EnsureTool(ExplorerTool, "ExplorerToolDock", IsExplorerVisible);
             EnsureTool(TerminalTool, "TerminalToolDock", IsTerminalVisible);
             EnsureTool(DebugTool, "TerminalToolDock", IsDebugVisible);
+            EnsureTool(ProblemsTool, "TerminalToolDock", IsProblemsVisible);
         }
         finally
         {
@@ -1432,6 +1455,21 @@ public partial class MainWindowViewModel : ViewModelBase
             try
             {
                 IsDebugVisible = false;
+            }
+            finally
+            {
+                _syncingPanelVisibility = false;
+            }
+
+            return;
+        }
+
+        if (e.Dockable?.Id == ProblemsTool.Id)
+        {
+            _syncingPanelVisibility = true;
+            try
+            {
+                IsProblemsVisible = false;
             }
             finally
             {
