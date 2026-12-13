@@ -7,6 +7,11 @@
 
 
 
+
+## 0.5.18 - 2026-12-13
+
+- feat(editor): find and replace within a captured selection
+- refactor(ui): split MainWindowViewModel into domain partials
 ## 0.5.17 - 2026-12-07
 
 - feat(editor): auto-reload clean files changed on disk
