@@ -8,6 +8,12 @@
 
 
 
+
+## 0.5.19 - 2026-12-20
+
+- feat(tabs): add pinned sticky tabs first in list
+- feat(lsp): Problems dock and signature help
+- feat(core): portable XPad-data mode and dock layout tests
 ## 0.5.18 - 2026-12-13
 
 - feat(editor): find and replace within a captured selection
