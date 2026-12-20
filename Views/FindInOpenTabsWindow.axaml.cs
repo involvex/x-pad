@@ -140,7 +140,7 @@ public partial class FindInOpenTabsWindow : Window
 
         // Snapshot text on UI thread; search off-thread.
         var snapshots = _tabs
-            .Select(t => (Tab: t, Title: t.Title.TrimEnd('*'), Text: t.Text))
+            .Select(t => (Tab: t, Title: t.BaseTitle, Text: t.Text))
             .ToList();
 
         List<FindHit> hits;

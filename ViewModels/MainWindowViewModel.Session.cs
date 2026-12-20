@@ -336,7 +336,7 @@ public partial class MainWindowViewModel
         {
             var label = tab.FilePath != null
                 ? tab.FilePath
-                : tab.Title.TrimEnd('*');
+                : tab.BaseTitle;
             var path = tab.FilePath;
             entries.Add(new PaletteEntry
             {
@@ -456,6 +456,9 @@ public partial class MainWindowViewModel
             Entry("View: Unfold All", "Ctrl+K Ctrl+J", "View", () => { UnfoldAll(); return Task.CompletedTask; }),
             Entry("View: Move Tab Left", "Ctrl+Shift+PageUp", "View", () => { MoveTabLeft(); return Task.CompletedTask; }),
             Entry("View: Move Tab Right", "Ctrl+Shift+PageDown", "View", () => { MoveTabRight(); return Task.CompletedTask; }),
+            Entry("View: Toggle Pin Tab", "Alt+P", "View", () => { TogglePinTab(SelectedTab); return Task.CompletedTask; }),
+            Entry("View: Pin Tab", null, "View", () => { PinTab(SelectedTab); return Task.CompletedTask; }),
+            Entry("View: Unpin Tab", null, "View", () => { UnpinTab(SelectedTab); return Task.CompletedTask; }),
             Entry("File: Clear Recent Files", null, "File", () => { ClearRecentFiles(); return Task.CompletedTask; }),
             Entry("File: Clear Favorites", null, "File", () => { ClearFavorites(); return Task.CompletedTask; }),
             Entry("File: Add to Favorites", null, "File", () => { AddFavorite(SelectedTab); return Task.CompletedTask; }),

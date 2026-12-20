@@ -24,6 +24,7 @@ public static class KeyBindingCatalog
         new("PreviousTab", "Previous tab", "Ctrl+Shift+Tab", "PreviousTabCommand"),
         new("MoveTabLeft", "Move tab left", "Ctrl+Shift+PageUp", "MoveTabLeftCommand"),
         new("MoveTabRight", "Move tab right", "Ctrl+Shift+PageDown", "MoveTabRightCommand"),
+        new("TogglePinTab", "Toggle pin tab", "Alt+P", "TogglePinTabCommand"),
         new("NewTab", "New tab", "Ctrl+N", "NewTabCommand"),
         new("NewWindow", "New window", "Ctrl+Shift+N", "NewWindowCommand"),
         new("OpenFile", "Open file", "Ctrl+O", "OpenFileCommand"),

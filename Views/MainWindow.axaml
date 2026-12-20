@@ -41,6 +41,13 @@
                                   Command="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).RevealInExplorerCommand}"
                                   CommandParameter="{Binding Context}" />
                         <Separator />
+                        <MenuItem Header="_Pin Tab"
+                                  Command="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).PinTabCommand}"
+                                  CommandParameter="{Binding Context}" />
+                        <MenuItem Header="_Unpin Tab"
+                                  Command="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).UnpinTabCommand}"
+                                  CommandParameter="{Binding Context}" />
+                        <Separator />
                         <MenuItem Header="_Close Tab"
                                   Command="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).CloseTabCommand}"
                                   CommandParameter="{Binding Context}" />
@@ -234,6 +241,10 @@
                     <MenuItem Header="Previous Tab" Command="{Binding PreviousTabCommand}" InputGesture="Ctrl+Shift+Tab" />
                     <MenuItem Header="Move Tab _Left" Command="{Binding MoveTabLeftCommand}" InputGesture="Ctrl+Shift+PageUp" />
                     <MenuItem Header="Move Tab _Right" Command="{Binding MoveTabRightCommand}" InputGesture="Ctrl+Shift+PageDown" />
+                    <Separator />
+                    <MenuItem Header="_Pin Tab" Command="{Binding PinTabCommand}" CommandParameter="{Binding SelectedTab}" />
+                    <MenuItem Header="_Unpin Tab" Command="{Binding UnpinTabCommand}" CommandParameter="{Binding SelectedTab}" />
+                    <MenuItem Header="Toggle Pin Ta_b" Command="{Binding TogglePinTabCommand}" CommandParameter="{Binding SelectedTab}" InputGesture="Alt+P" />
                 </MenuItem>
                 <MenuItem Header="_Folding">
                     <MenuItem Header="_Fold All" Command="{Binding FoldAllCommand}" />

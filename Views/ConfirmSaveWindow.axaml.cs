@@ -23,7 +23,7 @@ public partial class ConfirmSaveWindow : Window
         InitializeComponent();
         var message = this.FindControl<TextBlock>("MessageText");
         if (message != null)
-            message.Text = $"Do you want to save changes to \"{documentTitle.TrimEnd('*')}\"?";
+            message.Text = $"Do you want to save changes to \"{documentTitle.Replace("📌 ", "").TrimEnd('*')}\"?";
     }
 
     private void OnSave(object? sender, RoutedEventArgs e)

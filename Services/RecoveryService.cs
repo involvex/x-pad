@@ -21,6 +21,7 @@ public sealed class RecoveryEntry
     public string? LanguageOverrideExtension { get; set; }
     public int Line { get; set; } = 1;
     public int Column { get; set; } = 1;
+    public bool IsPinned { get; set; }
     public DateTime SavedUtc { get; set; }
 }
 
