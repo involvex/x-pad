@@ -71,6 +71,9 @@ public partial class DocumentViewModel : ViewModelBase
     [ObservableProperty]
     private bool isLargeFile;
 
+    [ObservableProperty]
+    private bool isPinned;
+
     /// <summary>When false, the dock tab close button is disabled (Dock ItemsSource mapping).</summary>
     public bool CanClose { get; set; } = true;
 
@@ -133,8 +136,8 @@ public partial class DocumentViewModel : ViewModelBase
         IsLargeFile = snapshot.IsLargeFile;
         Text = snapshot.Text;
         SetInsertSpaces(x_pad.Editor.IndentStyle.ResolveInsertSpaces(snapshot.Text, preferInsertSpaces));
-        Title = _baseTitle;
         IsDirty = false;
+        UpdateTitle();
     }
 
     /// <summary>Replaces buffer text from a re-decode without treating it as a user edit.</summary>
@@ -155,7 +158,7 @@ public partial class DocumentViewModel : ViewModelBase
         _baseTitle = Path.GetFileName(path);
         Document.UndoStack.MarkAsOriginalFile();
         IsDirty = false;
-        Title = _baseTitle;
+        UpdateTitle();
         try
         {
             LastWriteTimeUtc = File.GetLastWriteTimeUtc(path);
@@ -171,7 +174,7 @@ public partial class DocumentViewModel : ViewModelBase
     {
         FilePath = newPath;
         _baseTitle = Path.GetFileName(newPath);
-        Title = IsDirty ? _baseTitle + "*" : _baseTitle;
+        UpdateTitle();
         try
         {
             LastWriteTimeUtc = File.Exists(newPath) ? File.GetLastWriteTimeUtc(newPath) : DateTime.UtcNow;
@@ -186,7 +189,7 @@ public partial class DocumentViewModel : ViewModelBase
     {
         FilePath = null;
         _baseTitle = title;
-        Title = title;
+        UpdateTitle();
         TextEncoding = FileService.CreateUtf8(false);
         HasBom = false;
         Encoding = "UTF-8";
@@ -209,7 +212,7 @@ public partial class DocumentViewModel : ViewModelBase
     {
         FilePath = path;
         _baseTitle = Path.GetFileName(path);
-        Title = _baseTitle;
+        UpdateTitle();
         TextEncoding = FileService.CreateUtf8(false);
         HasBom = false;
         Encoding = "UTF-8";
@@ -263,7 +266,7 @@ public partial class DocumentViewModel : ViewModelBase
             Document.UndoStack.MarkAsOriginalFile();
         _suppressDirty = false;
         IsDirty = dirty;
-        Title = dirty ? _baseTitle + "*" : _baseTitle;
+        UpdateTitle();
         UpdateLineCount();
     }
 
@@ -293,11 +296,18 @@ public partial class DocumentViewModel : ViewModelBase
             RefreshDirtyState();
     }
 
+    partial void OnIsPinnedChanged(bool value) => UpdateTitle();
+
+    public string BaseTitle => _baseTitle;
+
+    private void UpdateTitle() =>
+        Title = (IsPinned ? "📌 " : "") + _baseTitle + (IsDirty ? "*" : "");
+
     private void RefreshDirtyState()
     {
         var dirty = !Document.UndoStack.IsOriginalFile;
         IsDirty = dirty;
-        Title = dirty ? _baseTitle + "*" : _baseTitle;
+        UpdateTitle();
     }
 
     private void UpdateLineCount()

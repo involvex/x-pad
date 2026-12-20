@@ -114,6 +114,7 @@ public partial class MainWindowViewModel : ViewModelBase
         public bool InsertSpaces { get; init; } = true;
         public int Line { get; init; } = 1;
         public int Column { get; init; } = 1;
+        public bool IsPinned { get; init; }
     }
 
     public ObservableCollection<DocumentViewModel> Tabs { get; } = new();
@@ -767,7 +768,7 @@ public partial class MainWindowViewModel : ViewModelBase
         return new SessionTabState
         {
             Path = tab.FilePath ?? "",
-            Title = tab.Title.TrimEnd('*'),
+            Title = tab.BaseTitle,
             Text = needsText ? tab.Text : null,
             IsDirty = tab.IsDirty || untitled,
             EncodingName = tab.Encoding,
@@ -776,7 +777,8 @@ public partial class MainWindowViewModel : ViewModelBase
             InsertSpaces = tab.InsertSpaces,
             LanguageOverrideExtension = tab.LanguageOverrideExtension,
             Line = Math.Max(1, tab.LineNumber),
-            Column = Math.Max(1, tab.ColumnNumber)
+            Column = Math.Max(1, tab.ColumnNumber),
+            IsPinned = tab.IsPinned
         };
     }
 
@@ -862,6 +864,8 @@ public partial class MainWindowViewModel : ViewModelBase
                     Tabs.Remove(placeholder);
                 }
 
+                BringPinnedTabsToFront();
+
                 if (Tabs.Count > 0)
                     SelectedTab = selected ?? Tabs[0];
                 else
@@ -883,6 +887,32 @@ public partial class MainWindowViewModel : ViewModelBase
         string.IsNullOrWhiteSpace(tab.FilePath) &&
         !tab.IsDirty &&
         string.IsNullOrEmpty(tab.Text);
+
+    private int PinnedCount() => Tabs.Count(t => t.IsPinned);
+
+    private void InsertTabOrdered(DocumentViewModel tab)
+    {
+        if (tab.IsPinned)
+            Tabs.Insert(PinnedCount(), tab);
+        else
+            Tabs.Add(tab);
+    }
+
+    private void BringPinnedTabsToFront()
+    {
+        var pinned = Tabs.Where(t => t.IsPinned).ToList();
+        var unpinned = Tabs.Where(t => !t.IsPinned).ToList();
+        if (pinned.Count == 0 || unpinned.Count == 0)
+            return;
+        // Already ordered.
+        if (Tabs.Take(pinned.Count).All(t => t.IsPinned))
+            return;
+        Tabs.Clear();
+        foreach (var t in pinned)
+            Tabs.Add(t);
+        foreach (var t in unpinned)
+            Tabs.Add(t);
+    }
 
     private async Task<DocumentViewModel?> RestoreSessionTabAsync(SessionTabState entry)
     {
@@ -917,6 +947,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 PendingRestoreColumn = Math.Max(1, entry.Column)
             };
             diskTab.ApplySnapshot(snapshot, path, _settingsService.Current.InsertSpaces);
+            diskTab.IsPinned = entry.IsPinned;
             return diskTab;
         }
 
@@ -944,6 +975,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 PendingRestoreColumn = Math.Max(1, entry.Column)
             };
             diskTab.ApplySnapshot(snapshot, entry.Path, _settingsService.Current.InsertSpaces);
+            diskTab.IsPinned = entry.IsPinned;
             return diskTab;
         }
 
@@ -1002,6 +1034,7 @@ public partial class MainWindowViewModel : ViewModelBase
             entry.HasBom,
             encodingName,
             entry.InsertSpaces);
+        tab.IsPinned = entry.IsPinned;
 
         return tab;
     }
@@ -1061,7 +1094,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 {
                     Id = tab.RecoveryId,
                     FilePath = tab.FilePath,
-                    Title = tab.Title.TrimEnd('*'),
+                    Title = tab.BaseTitle,
                     Text = tab.Text,
                     WasDirty = tab.IsDirty || string.IsNullOrWhiteSpace(tab.FilePath),
                     EncodingName = tab.Encoding,
@@ -1070,7 +1103,8 @@ public partial class MainWindowViewModel : ViewModelBase
                     InsertSpaces = tab.InsertSpaces,
                     LanguageOverrideExtension = tab.LanguageOverrideExtension,
                     Line = Math.Max(1, tab.LineNumber),
-                    Column = Math.Max(1, tab.ColumnNumber)
+                    Column = Math.Max(1, tab.ColumnNumber),
+                    IsPinned = tab.IsPinned
                 });
                 _recoverySavedVersions[tab.RecoveryId] = tab.LspVersion;
             }
@@ -1200,8 +1234,9 @@ public partial class MainWindowViewModel : ViewModelBase
             hasBom,
             string.IsNullOrWhiteSpace(entry.EncodingName) ? "UTF-8" : entry.EncodingName,
             entry.InsertSpaces);
+        tab.IsPinned = entry.IsPinned;
 
-        Tabs.Add(tab);
+        InsertTabOrdered(tab);
         SelectedTab = tab;
         SyncFileWatchers();
     }

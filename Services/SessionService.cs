@@ -20,6 +20,7 @@ public sealed class SessionTabState
     public string? LanguageOverrideExtension { get; set; }
     public int Line { get; set; } = 1;
     public int Column { get; set; } = 1;
+    public bool IsPinned { get; set; }
 }
 
 public sealed class SessionState

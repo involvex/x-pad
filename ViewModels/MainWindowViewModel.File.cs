@@ -470,14 +470,15 @@ public partial class MainWindowViewModel
     [RelayCommand]
     private async Task CloseAll()
     {
-        foreach (var tab in Tabs.ToList())
+        foreach (var tab in Tabs.Where(t => !t.IsPinned).ToList())
         {
             if (!await ConfirmCloseAsync(tab))
                 return;
             RememberClosedTab(tab);
             Tabs.Remove(tab);
         }
-        NewTab();
+        if (Tabs.Count == 0)
+            NewTab();
         SaveSession();
     }
 
@@ -486,7 +487,7 @@ public partial class MainWindowViewModel
     {
         if (SelectedTab == null) return;
         var keep = SelectedTab;
-        foreach (var tab in Tabs.Where(t => t != keep).ToList())
+        foreach (var tab in Tabs.Where(t => t != keep && !t.IsPinned).ToList())
         {
             if (!await ConfirmCloseAsync(tab))
                 return;
@@ -517,6 +518,14 @@ public partial class MainWindowViewModel
                 snap.Line,
                 snap.Column,
                 snap.LanguageOverrideExtension);
+            if (snap.IsPinned)
+            {
+                var reopened = Tabs.FirstOrDefault(t =>
+                    t.FilePath != null &&
+                    string.Equals(t.FilePath, snap.FilePath, StringComparison.OrdinalIgnoreCase));
+                if (reopened != null && !reopened.IsPinned)
+                    PinTab(reopened);
+            }
             StatusText = $"Reopened {Path.GetFileName(snap.FilePath)}";
             return;
         }
@@ -558,11 +567,12 @@ public partial class MainWindowViewModel
             snap.HasBom,
             snap.EncodingName,
             snap.InsertSpaces);
+        tab.IsPinned = snap.IsPinned;
 
-        Tabs.Add(tab);
+        InsertTabOrdered(tab);
         SelectedTab = tab;
         GetSelectedEditor()?.RefreshGrammar();
-        StatusText = $"Reopened {tab.Title.TrimEnd('*')}";
+        StatusText = $"Reopened {tab.BaseTitle}";
         SaveSession();
     }
 
@@ -574,7 +584,7 @@ public partial class MainWindowViewModel
         _closedTabs.Add(new ClosedTabSnapshot
         {
             FilePath = tab.FilePath,
-            Title = tab.Title.TrimEnd('*'),
+            Title = tab.BaseTitle,
             Text = reloadFromDisk ? null : tab.Text,
             WasDirty = tab.IsDirty,
             LanguageOverrideExtension = tab.LanguageOverrideExtension,
@@ -584,7 +594,8 @@ public partial class MainWindowViewModel
             TextEncoding = tab.TextEncoding,
             InsertSpaces = tab.InsertSpaces,
             Line = Math.Max(1, tab.LineNumber),
-            Column = Math.Max(1, tab.ColumnNumber)
+            Column = Math.Max(1, tab.ColumnNumber),
+            IsPinned = tab.IsPinned
         });
 
         while (_closedTabs.Count > MaxClosedTabs)
@@ -862,7 +873,7 @@ public partial class MainWindowViewModel
         var file = await owner.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
         {
             Title = "Export as PDF",
-            SuggestedFileName = Path.GetFileNameWithoutExtension(SelectedTab.Title.TrimEnd('*')) + ".pdf",
+            SuggestedFileName = Path.GetFileNameWithoutExtension(SelectedTab.BaseTitle) + ".pdf",
             FileTypeChoices =
             [
                 new FilePickerFileType("PDF") { Patterns = ["*.pdf"] }
@@ -883,7 +894,7 @@ public partial class MainWindowViewModel
             var text = GetSelectedEditor()?.GetExportText() ?? SelectedTab.Text;
             PdfExportService.ExportPlainText(
                 path,
-                SelectedTab.Title.TrimEnd('*'),
+                SelectedTab.BaseTitle,
                 text,
                 "Consolas",
                 (float)Math.Clamp(SelectedTab.FontSize, 8, 14));
@@ -1048,7 +1059,7 @@ public partial class MainWindowViewModel
                 new TextBlock
                 {
                     Text =
-                        $"Re-decode \"{Path.GetFileName(tab.FilePath) ?? tab.Title.TrimEnd('*')}\" as {displayName} and discard unsaved changes?",
+                        $"Re-decode \"{Path.GetFileName(tab.FilePath) ?? tab.BaseTitle}\" as {displayName} and discard unsaved changes?",
                     TextWrapping = Avalonia.Media.TextWrapping.Wrap
                 },
                 new StackPanel
@@ -1096,7 +1107,7 @@ public partial class MainWindowViewModel
         try
         {
             printer.PrintPlainText(
-                SelectedTab.Title.TrimEnd('*'),
+                SelectedTab.BaseTitle,
                 SelectedTab.Text,
                 dialog.SelectedPrinter,
                 "Consolas",

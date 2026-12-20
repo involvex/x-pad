@@ -92,6 +92,10 @@ public partial class MainWindowViewModel
         var index = Tabs.IndexOf(SelectedTab);
         if (index <= 0)
             return;
+        // Pinned tabs stay inside the pinned group; unpinned tabs stay outside it.
+        var minIndex = SelectedTab.IsPinned ? 0 : Tabs.Count(t => t.IsPinned);
+        if (index - 1 < minIndex)
+            return;
         Tabs.Move(index, index - 1);
         SaveSession();
         SetTransientStatus("Moved tab left");
@@ -105,9 +109,60 @@ public partial class MainWindowViewModel
         var index = Tabs.IndexOf(SelectedTab);
         if (index < 0 || index >= Tabs.Count - 1)
             return;
+        var maxIndex = SelectedTab.IsPinned ? Tabs.Count(t => t.IsPinned) - 1 : Tabs.Count - 1;
+        if (index + 1 > maxIndex)
+            return;
         Tabs.Move(index, index + 1);
         SaveSession();
         SetTransientStatus("Moved tab right");
+    }
+
+    private static DocumentViewModel? ResolvePinTarget(object? parameter, DocumentViewModel? selected) =>
+        parameter as DocumentViewModel ?? selected;
+
+    [RelayCommand]
+    private void PinTab(object? parameter)
+    {
+        var tab = ResolvePinTarget(parameter, SelectedTab);
+        if (tab == null || tab.IsPinned)
+            return;
+        tab.IsPinned = true;
+        var index = Tabs.IndexOf(tab);
+        var pinnedCount = Tabs.Count(t => t.IsPinned);
+        // Move to end of pinned group (pinnedCount includes this tab).
+        var target = Math.Max(0, pinnedCount - 1);
+        if (index >= 0 && index != target)
+            Tabs.Move(index, target);
+        SaveSession();
+        SetTransientStatus($"Pinned {tab.BaseTitle}");
+    }
+
+    [RelayCommand]
+    private void UnpinTab(object? parameter)
+    {
+        var tab = ResolvePinTarget(parameter, SelectedTab);
+        if (tab == null || !tab.IsPinned)
+            return;
+        tab.IsPinned = false;
+        var index = Tabs.IndexOf(tab);
+        var pinnedCount = Tabs.Count(t => t.IsPinned);
+        // Move to start of unpinned group.
+        if (index >= 0 && index != pinnedCount)
+            Tabs.Move(index, pinnedCount);
+        SaveSession();
+        SetTransientStatus($"Unpinned {tab.BaseTitle}");
+    }
+
+    [RelayCommand]
+    private void TogglePinTab(object? parameter)
+    {
+        var tab = ResolvePinTarget(parameter, SelectedTab);
+        if (tab == null)
+            return;
+        if (tab.IsPinned)
+            UnpinTab(tab);
+        else
+            PinTab(tab);
     }
 
     [RelayCommand]
