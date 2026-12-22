@@ -154,6 +154,34 @@ public class MultiCaretControllerTests
     }
 
     [Fact]
+    public void SyncPrimary_keeps_additional_carets_when_already_primary()
+    {
+        var doc = new TextDocument("abcdefgh");
+        var carets = new MultiCaretController(doc);
+        carets.SetPrimary(0, 0);
+        carets.AddCaret(5);
+
+        carets.SyncPrimary(new MultiCaret(5, 5));
+
+        Assert.Equal(2, carets.Count);
+        Assert.Equal(5, carets.Primary.Offset);
+    }
+
+    [Fact]
+    public void SyncPrimary_collapses_when_editor_moved_elsewhere()
+    {
+        var doc = new TextDocument("abcdefgh");
+        var carets = new MultiCaretController(doc);
+        carets.SetPrimary(0, 0);
+        carets.AddCaret(5);
+
+        carets.SyncPrimary(new MultiCaret(7, 7));
+
+        Assert.Equal(1, carets.Count);
+        Assert.Equal(7, carets.Primary.Offset);
+    }
+
+    [Fact]
     public void AddCaretBelow_copies_column_to_next_line()
     {
         var doc = new TextDocument("abcd\nef\nxyz");
@@ -162,5 +190,60 @@ public class MultiCaretControllerTests
 
         Assert.Equal(2, carets.AddCaretBelow());
         Assert.Equal(7, carets.Primary.Offset); // "ef" clamps column 2 to line end
+    }
+
+    [Fact]
+    public void AddCaretAbove_preserves_existing_carets()
+    {
+        var doc = new TextDocument("aa\nbb\ncc");
+        var carets = new MultiCaretController(doc);
+        carets.AddCaret(1);
+        carets.AddCaret(7);
+
+        Assert.Equal(3, carets.AddCaretAbove());
+        Assert.Equal(4, carets.Primary.Offset);
+        Assert.Contains(carets.Carets, c => c.Offset == 1);
+        Assert.Contains(carets.Carets, c => c.Offset == 7);
+    }
+
+    [Fact]
+    public void AddCaretBelow_preserves_existing_carets()
+    {
+        var doc = new TextDocument("aa\nbb\ncc");
+        var carets = new MultiCaretController(doc);
+        carets.AddCaret(7);
+        carets.AddCaret(1);
+
+        Assert.Equal(3, carets.AddCaretBelow());
+        Assert.Equal(4, carets.Primary.Offset);
+        Assert.Contains(carets.Carets, c => c.Offset == 1);
+        Assert.Contains(carets.Carets, c => c.Offset == 7);
+    }
+
+    [Fact]
+    public void SetPrimaryKeepingOtherCarets_moves_primary_and_keeps_others()
+    {
+        var doc = new TextDocument("abcdefgh");
+        var carets = new MultiCaretController(doc);
+        carets.SetPrimary(0, 0);
+        carets.AddCaret(5);
+
+        carets.SetPrimaryKeepingOtherCarets(new MultiCaret(7, 7));
+
+        Assert.Equal(2, carets.Count);
+        Assert.Equal(7, carets.Primary.Offset);
+        Assert.Contains(carets.Carets, c => c.Offset == 0);
+    }
+
+    [Fact]
+    public void PlaceColumnCarets_single_line_places_one_caret()
+    {
+        var doc = new TextDocument("aa\nbb\ncc");
+        var carets = new MultiCaretController(doc);
+
+        var count = carets.PlaceColumnCarets(startLine: 2, endLine: 2, column: 1);
+
+        Assert.Equal(1, count);
+        Assert.Equal(4, carets.Primary.Offset); // line 2, column 1
     }
 }
