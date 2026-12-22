@@ -76,6 +76,7 @@ public partial class DocumentEditor : UserControl
     private bool _lspChangeDirtyDuringSend;
     private Point? _altClickPoint;
     private bool _altClickPending;
+    private bool _pointerPressPending;
     private InlineGhostSuggestion? _ghostSuggestion;
     private int _ghostDocumentVersion = -1;
     private bool _ghostDisabledAcceptsTab;
@@ -1618,10 +1619,7 @@ public partial class DocumentEditor : UserControl
     public int AddNextOccurrence()
     {
         if (MultiCursorActive)
-        {
-            _multiCaret!.SyncPrimaryFromEditor();
-            return _multiCaret.AddNextOccurrence();
-        }
+            return _multiCaret!.AddNextOccurrence();
 
         return _occurrences?.AddNextOccurrence() ?? 0;
     }
@@ -1629,10 +1627,7 @@ public partial class DocumentEditor : UserControl
     public int SelectAllOccurrences()
     {
         if (MultiCursorActive)
-        {
-            _multiCaret!.SyncPrimaryFromEditor();
-            return _multiCaret.SelectAllOccurrences();
-        }
+            return _multiCaret!.SelectAllOccurrences();
 
         return _occurrences?.SelectAllOccurrences() ?? 0;
     }
@@ -1641,16 +1636,14 @@ public partial class DocumentEditor : UserControl
     {
         if (!MultiCursorActive)
             return 0;
-        _multiCaret!.SyncPrimaryFromEditor();
-        return _multiCaret.AddCaretAbove();
+        return _multiCaret!.AddCaretAbove();
     }
 
     public int AddCaretBelow()
     {
         if (!MultiCursorActive)
             return 0;
-        _multiCaret!.SyncPrimaryFromEditor();
-        return _multiCaret.AddCaretBelow();
+        return _multiCaret!.AddCaretBelow();
     }
 
     public int ColumnInsertCarets()
@@ -1680,7 +1673,7 @@ public partial class DocumentEditor : UserControl
         {
             var caret = _editor.TextArea.Caret;
             startLine = caret.Line;
-            endLine = document.LineCount;
+            endLine = caret.Line;
             column = Math.Max(0, caret.Column - 1);
         }
 
@@ -2187,7 +2180,8 @@ public partial class DocumentEditor : UserControl
     {
         UpdateCaretStatus();
         _occurrences?.OnCaretMoved();
-        _multiCaret?.OnCaretMoved();
+        if (!_pointerPressPending && !_altClickPending)
+            _multiCaret?.OnCaretMoved();
         ScheduleCaretSettledHighlights();
         if (_editor != null &&
             _ghostSuggestion is { IsVisible: true } ghost &&
@@ -2533,19 +2527,23 @@ public partial class DocumentEditor : UserControl
             return;
         if (!e.GetCurrentPoint(_editor.TextArea).Properties.IsLeftButtonPressed)
             return;
-        if (!e.KeyModifiers.HasFlag(KeyModifiers.Alt) ||
-            e.KeyModifiers.HasFlag(KeyModifiers.Control) ||
-            e.KeyModifiers.HasFlag(KeyModifiers.Shift))
-            return;
 
-        var point = e.GetPosition(_editor.TextArea.TextView);
-        var pos = _editor.TextArea.TextView.GetPosition(point + _editor.TextArea.TextView.ScrollOffset);
-        if (pos == null)
+        if (e.KeyModifiers.HasFlag(KeyModifiers.Alt) &&
+            !e.KeyModifiers.HasFlag(KeyModifiers.Control) &&
+            !e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+        {
+            // Defer Alt+click/Alt+drag handling until release so a rectangular
+            // selection can be adopted and the primary caret is not moved early.
+            _altClickPending = true;
+            _altClickPoint = e.GetPosition(_editor.TextArea.TextView);
+            _pointerPressPending = false;
             return;
+        }
 
-        // Defer add-caret until release so Alt+drag can still start a rectangular selection.
-        _altClickPending = true;
-        _altClickPoint = e.GetPosition(_editor.TextArea.TextView);
+        // Plain click/drag: drop the extra carets immediately and re-seed from the
+        // editor selection on release so normal editing takes over.
+        _pointerPressPending = true;
+        _multiCaret.Clear();
     }
 
     private void OnEditorPointerReleased(object? sender, PointerReleasedEventArgs e)
@@ -2554,6 +2552,7 @@ public partial class DocumentEditor : UserControl
         {
             _altClickPending = false;
             _altClickPoint = null;
+            _pointerPressPending = false;
             return;
         }
 
@@ -2563,26 +2562,36 @@ public partial class DocumentEditor : UserControl
             _multiCaret.SetCaretsFromRanges(segments.Select(s => (s.StartOffset, s.Length)));
             _altClickPending = false;
             _altClickPoint = null;
+            _pointerPressPending = false;
             return;
         }
 
-        if (!_altClickPending || _altClickPoint is not { } start)
-            return;
+        if (_altClickPending && _altClickPoint is { } start)
+        {
+            var end = e.GetPosition(_editor.TextArea.TextView);
+            _altClickPending = false;
+            _altClickPoint = null;
+            _pointerPressPending = false;
+            if (Math.Abs(end.X - start.X) > 3 || Math.Abs(end.Y - start.Y) > 3)
+                return;
 
-        var end = e.GetPosition(_editor.TextArea.TextView);
-        _altClickPending = false;
-        _altClickPoint = null;
-        if (Math.Abs(end.X - start.X) > 3 || Math.Abs(end.Y - start.Y) > 3)
-            return;
+            var pos = _editor.TextArea.TextView.GetPosition(end + _editor.TextArea.TextView.ScrollOffset);
+            if (pos == null)
+                return;
 
-        var pos = _editor.TextArea.TextView.GetPosition(end + _editor.TextArea.TextView.ScrollOffset);
-        if (pos == null)
+            var offset = _editor.Document.GetOffset(pos.Value.Location);
+            if (_multiCaret.Count == 0)
+                _multiCaret.CollapseToEditor();
+            _multiCaret.AddCaret(offset);
             return;
+        }
 
-        var offset = _editor.Document.GetOffset(pos.Value.Location);
-        if (_multiCaret.Count == 0)
-            _multiCaret.SyncPrimaryFromEditor();
-        _multiCaret.AddCaret(offset);
+        if (_pointerPressPending)
+        {
+            _pointerPressPending = false;
+            // Plain click/drag: keep the editor caret/selection as the only caret.
+            _multiCaret.CollapseToEditor();
+        }
     }
 
     private void OnEditorKeyDown(object? sender, KeyEventArgs e)

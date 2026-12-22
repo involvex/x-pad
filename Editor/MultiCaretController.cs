@@ -93,6 +93,19 @@ public sealed class MultiCaretController : IBackgroundRenderer
         Invalidate();
     }
 
+    /// <summary>
+    /// Collapses the session to the editor's current caret/selection (including multiline
+    /// selections) so normal editing can take over.
+    /// </summary>
+    public void CollapseToEditor()
+    {
+        if (_editor == null)
+            return;
+
+        var primary = ReadEditorPrimary();
+        SetPrimary(primary.Anchor, primary.Offset);
+    }
+
     public void SyncPrimaryFromEditor()
     {
         if (_editor == null)
@@ -103,11 +116,43 @@ public sealed class MultiCaretController : IBackgroundRenderer
         {
             var caret = _editor.CaretOffset;
             var anchor = caret == seg.Offset ? seg.EndOffset : seg.Offset;
-            SetPrimary(anchor, caret);
+            SyncPrimary(new MultiCaret(anchor, caret));
             return;
         }
 
-        SetPrimary(_editor.CaretOffset, _editor.CaretOffset);
+        var offset = _editor.CaretOffset;
+        SyncPrimary(new MultiCaret(offset, offset));
+    }
+
+    /// <summary>
+    /// Makes <paramref name="target"/> the primary caret. Unlike <see cref="SetPrimary"/>,
+    /// existing carets are kept when the target already is the primary, so commands such as
+    /// add-caret-above/below and add-next-occurrence build on the current selection instead
+    /// of collapsing it. When the target differs, the set collapses to the target; keyboard
+    /// navigation instead uses <see cref="SyncPrimaryFromEditorKeepOthers"/>.
+    /// </summary>
+    public void SyncPrimary(MultiCaret target)
+    {
+        var clamped = Clamp(target);
+
+        if (_carets.Count == 0)
+        {
+            _carets.Add(clamped);
+            Normalize();
+            SyncPrimaryToEditor();
+            Invalidate();
+            return;
+        }
+
+        var primary = Primary;
+        if (primary.Start == clamped.Start && primary.End == clamped.End)
+            return;
+
+        _carets.Clear();
+        _carets.Add(clamped);
+        Normalize();
+        SyncPrimaryToEditor();
+        Invalidate();
     }
 
     public bool AddCaret(int offset) => AddCaret(offset, offset);
@@ -282,13 +327,61 @@ public sealed class MultiCaretController : IBackgroundRenderer
 
     public void OnCaretMoved()
     {
-        if (_suppressCaret || !HasMultiple || _editor == null)
+        if (_editor == null || _suppressCaret || _carets.Count == 0)
             return;
 
-        var primary = Primary;
-        var caret = _editor.CaretOffset;
-        if (caret < primary.Start || caret > primary.End)
-            Clear();
+        // Keyboard moves should move the primary caret/selection, not discard the session.
+        // Pointer presses are collapsed/adopted by the view before this is called.
+        SyncPrimaryFromEditorKeepOthers();
+    }
+
+    /// <summary>
+    /// Moves the primary caret/selection to the editor's current caret/selection while
+    /// preserving every other caret. Used for keyboard navigation.
+    /// </summary>
+    public void SyncPrimaryFromEditorKeepOthers()
+    {
+        if (_editor == null)
+            return;
+
+        if (_carets.Count == 0)
+        {
+            SyncPrimaryFromEditor();
+            return;
+        }
+
+        SetPrimaryKeepingOtherCarets(ReadEditorPrimary());
+    }
+
+    private MultiCaret ReadEditorPrimary()
+    {
+        var selection = _editor!.TextArea.Selection;
+        var segments = selection.Segments?.ToList();
+        if (!selection.IsEmpty && segments is { Count: 1 } && segments[0] is { } seg)
+        {
+            var caret = _editor.CaretOffset;
+            var anchor = caret == seg.StartOffset ? seg.EndOffset : seg.StartOffset;
+            return new MultiCaret(anchor, caret);
+        }
+
+        return new MultiCaret(_editor.CaretOffset, _editor.CaretOffset);
+    }
+
+    /// <summary>
+    /// Replaces the primary caret/selection with <paramref name="primary"/>, keeping the other carets.
+    /// </summary>
+    public void SetPrimaryKeepingOtherCarets(MultiCaret primary)
+    {
+        if (_carets.Count == 0)
+        {
+            _carets.Add(Clamp(primary));
+            return;
+        }
+
+        _carets[^1] = Clamp(primary);
+        Normalize();
+        SyncPrimaryToEditor();
+        Invalidate();
     }
 
     public void Draw(TextView textView, DrawingContext drawingContext)
