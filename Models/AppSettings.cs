@@ -12,6 +12,11 @@ public sealed class AppSettings
     public bool InsertSpaces { get; set; } = true;
     public bool WordCompletion { get; set; } = true;
     public bool AutoCloseBrackets { get; set; } = true;
+    /// <summary>
+    /// When true, enable independent multi-caret editing (prototype). When false,
+    /// <c>Ctrl+D</c> / <c>Ctrl+Shift+L</c> keep occurrence-only multi-edit.
+    /// </summary>
+    public bool MultiCursorEnabled { get; set; }
     public bool AutoIndent { get; set; } = true;
     public bool IndentGuides { get; set; } = true;
     public bool ShowWhitespace { get; set; }

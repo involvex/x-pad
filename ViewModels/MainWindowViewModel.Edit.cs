@@ -51,6 +51,27 @@ public partial class MainWindowViewModel
     }
 
     [RelayCommand]
+    private void AddCaretAbove()
+    {
+        var count = GetSelectedEditor()?.AddCaretAbove() ?? 0;
+        StatusText = count > 1 ? $"Carets: {count}" : "Enable true multi-cursor in Preferences → Editor";
+    }
+
+    [RelayCommand]
+    private void AddCaretBelow()
+    {
+        var count = GetSelectedEditor()?.AddCaretBelow() ?? 0;
+        StatusText = count > 1 ? $"Carets: {count}" : "Enable true multi-cursor in Preferences → Editor";
+    }
+
+    [RelayCommand]
+    private void ColumnInsertCarets()
+    {
+        var count = GetSelectedEditor()?.ColumnInsertCarets() ?? 0;
+        StatusText = count > 1 ? $"Column carets: {count}" : "Enable true multi-cursor in Preferences → Editor";
+    }
+
+    [RelayCommand]
     private void ToggleLineComment()
     {
         GetSelectedEditor()?.ToggleLineComment();

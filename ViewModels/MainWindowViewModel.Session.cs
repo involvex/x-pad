@@ -428,6 +428,9 @@ public partial class MainWindowViewModel
             Entry("Edit: Format Document", "Shift+Alt+F", "Edit", () => FormatDocument()),
             Entry("Edit: Add Next Occurrence", "Ctrl+Alt+Right", "Edit", () => { AddNextOccurrence(); return Task.CompletedTask; }),
             Entry("Edit: Select All Occurrences", "Ctrl+Shift+L", "Edit", () => { SelectAllOccurrences(); return Task.CompletedTask; }),
+            Entry("Edit: Add Caret Above", "Ctrl+Alt+Up", "Edit", () => { AddCaretAbove(); return Task.CompletedTask; }),
+            Entry("Edit: Add Caret Below", "Ctrl+Alt+Down", "Edit", () => { AddCaretBelow(); return Task.CompletedTask; }),
+            Entry("Edit: Column Insert Carets", "Shift+Alt+Insert", "Edit", () => { ColumnInsertCarets(); return Task.CompletedTask; }),
             Entry("Edit: Select Current Line", "Ctrl+L", "Edit", () => { SelectCurrentLine(); return Task.CompletedTask; }),
             Entry("Edit: Trigger Completions", "Ctrl+Space", "Edit", () => { TriggerCompletions(); return Task.CompletedTask; }),
             Entry("Edit: Trigger AI Completion", "Ctrl+Alt+Space", "Edit", () => { TriggerAiCompletion(); return Task.CompletedTask; }),
@@ -552,6 +555,7 @@ public partial class MainWindowViewModel
             s.WordWrap = dialog.Result.WordWrap;
             s.WordCompletion = dialog.Result.WordCompletion;
             s.AutoCloseBrackets = dialog.Result.AutoCloseBrackets;
+            s.MultiCursorEnabled = dialog.Result.MultiCursorEnabled;
             s.AutoIndent = dialog.Result.AutoIndent;
             s.IndentGuides = dialog.Result.IndentGuides;
             s.ShowWhitespace = dialog.Result.ShowWhitespace;

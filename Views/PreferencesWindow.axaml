@@ -69,6 +69,7 @@
                             <CheckBox Content="Indent guides" IsChecked="{Binding IndentGuides}" />
                             <CheckBox Content="Word completion" IsChecked="{Binding WordCompletion}" />
                             <CheckBox Content="Auto-close brackets" IsChecked="{Binding AutoCloseBrackets}" />
+                            <CheckBox Content="True multi-cursor (prototype)" IsChecked="{Binding MultiCursorEnabled}" />
                             <CheckBox Content="Auto-indent" IsChecked="{Binding AutoIndent}" />
                         </StackPanel>
                     </StackPanel>

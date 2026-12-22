@@ -57,6 +57,7 @@ public partial class DocumentEditor : UserControl
     private IndentGuideRenderer? _indentGuides;
     private BracketHighlightRenderer? _brackets;
     private OccurrenceSelectionController? _occurrences;
+    private MultiCaretController? _multiCaret;
     private WordHighlightRenderer? _wordHighlight;
     private BookmarkStore? _bookmarks;
     private bool _initialized;
@@ -73,6 +74,8 @@ public partial class DocumentEditor : UserControl
     private DispatcherTimer? _lspChangeTimer;
     private bool _lspChangeSendInFlight;
     private bool _lspChangeDirtyDuringSend;
+    private Point? _altClickPoint;
+    private bool _altClickPending;
     private InlineGhostSuggestion? _ghostSuggestion;
     private int _ghostDocumentVersion = -1;
     private bool _ghostDisabledAcceptsTab;
@@ -698,6 +701,7 @@ public partial class DocumentEditor : UserControl
         UninstallIndentGuides();
         UninstallBrackets();
         UninstallOccurrences();
+        UninstallMultiCaret();
         UninstallWordHighlight();
         UninstallBookmarks();
         UninstallGhostText();
@@ -776,6 +780,8 @@ public partial class DocumentEditor : UserControl
         _editor.TextArea.TextEntered += OnTextEntered;
         // Tunnel so we see Tab before TextArea.OnKeyDown (which always inserts indent when AcceptsTab).
         _editor.TextArea.AddHandler(InputElement.KeyDownEvent, OnEditorKeyDown, RoutingStrategies.Tunnel);
+        _editor.TextArea.AddHandler(InputElement.PointerPressedEvent, OnEditorPointerPressed, RoutingStrategies.Tunnel);
+        _editor.TextArea.PointerReleased += OnEditorPointerReleased;
         _editor.PointerWheelChanged += OnPointerWheelChanged;
         _editor.PointerMoved += OnEditorPointerMoved;
         _editor.PointerExited += OnEditorPointerExited;
@@ -874,6 +880,7 @@ public partial class DocumentEditor : UserControl
         UninstallIndentGuides();
         UninstallBrackets();
         UninstallOccurrences();
+        UninstallMultiCaret();
         UninstallWordHighlight();
         UninstallBookmarks();
         ClearGhostSuggestion();
@@ -900,7 +907,7 @@ public partial class DocumentEditor : UserControl
         InstallDiagnostics();
         InstallIndentGuides();
         InstallBrackets();
-        InstallOccurrences();
+        InstallMultiEditMode();
         InstallWordHighlight();
         InstallBookmarks();
 
@@ -1088,9 +1095,32 @@ public partial class DocumentEditor : UserControl
         _brackets = null;
     }
 
-    private void InstallOccurrences()
+    private bool MultiCursorActive =>
+        _settings?.Current.MultiCursorEnabled == true &&
+        _document?.IsLargeFile != true &&
+        _multiCaret != null;
+
+    private void InstallMultiEditMode()
     {
         if (_editor == null)
+            return;
+
+        var wantMulti = _settings?.Current.MultiCursorEnabled == true && _document?.IsLargeFile != true;
+        if (wantMulti)
+        {
+            UninstallOccurrences();
+            InstallMultiCaret();
+        }
+        else
+        {
+            UninstallMultiCaret();
+            InstallOccurrences();
+        }
+    }
+
+    private void InstallOccurrences()
+    {
+        if (_editor == null || _occurrences != null)
             return;
 
         _occurrences = new OccurrenceSelectionController(_editor);
@@ -1103,6 +1133,29 @@ public partial class DocumentEditor : UserControl
             _editor.TextArea.TextView.BackgroundRenderers.Remove(_occurrences);
         _occurrences?.Clear();
         _occurrences = null;
+    }
+
+    private void InstallMultiCaret()
+    {
+        if (_editor?.Document == null)
+            return;
+
+        if (_multiCaret != null)
+        {
+            _multiCaret.Attach(_editor);
+            return;
+        }
+
+        _multiCaret = new MultiCaretController(_editor);
+        _editor.TextArea.TextView.BackgroundRenderers.Add(_multiCaret);
+    }
+
+    private void UninstallMultiCaret()
+    {
+        if (_editor != null && _multiCaret != null)
+            _editor.TextArea.TextView.BackgroundRenderers.Remove(_multiCaret);
+        _multiCaret?.Clear();
+        _multiCaret = null;
     }
 
     private void InstallWordHighlight()
@@ -1456,6 +1509,8 @@ public partial class DocumentEditor : UserControl
             _indentGuides.Enabled = s.IndentGuides;
             _editor.TextArea.TextView.InvalidateLayer(KnownLayer.Background);
         }
+
+        InstallMultiEditMode();
     }
 
     public void RefreshEditorOptions() => ApplySettings();
@@ -1560,9 +1615,77 @@ public partial class DocumentEditor : UserControl
         UpdateBracketHighlight();
     }
 
-    public int AddNextOccurrence() => _occurrences?.AddNextOccurrence() ?? 0;
+    public int AddNextOccurrence()
+    {
+        if (MultiCursorActive)
+        {
+            _multiCaret!.SyncPrimaryFromEditor();
+            return _multiCaret.AddNextOccurrence();
+        }
 
-    public int SelectAllOccurrences() => _occurrences?.SelectAllOccurrences() ?? 0;
+        return _occurrences?.AddNextOccurrence() ?? 0;
+    }
+
+    public int SelectAllOccurrences()
+    {
+        if (MultiCursorActive)
+        {
+            _multiCaret!.SyncPrimaryFromEditor();
+            return _multiCaret.SelectAllOccurrences();
+        }
+
+        return _occurrences?.SelectAllOccurrences() ?? 0;
+    }
+
+    public int AddCaretAbove()
+    {
+        if (!MultiCursorActive)
+            return 0;
+        _multiCaret!.SyncPrimaryFromEditor();
+        return _multiCaret.AddCaretAbove();
+    }
+
+    public int AddCaretBelow()
+    {
+        if (!MultiCursorActive)
+            return 0;
+        _multiCaret!.SyncPrimaryFromEditor();
+        return _multiCaret.AddCaretBelow();
+    }
+
+    public int ColumnInsertCarets()
+    {
+        if (!MultiCursorActive || _editor?.Document == null)
+            return 0;
+
+        var selection = _editor.TextArea.Selection;
+        var segments = selection.Segments?.ToList() ?? [];
+        if (segments.Count > 1)
+            return _multiCaret!.SetCaretsFromRanges(segments.Select(s => (s.StartOffset, s.Length)));
+
+        _multiCaret!.SyncPrimaryFromEditor();
+        var document = _editor.Document;
+        int startLine;
+        int endLine;
+        int column;
+        if (!selection.IsEmpty && selection.SurroundingSegment is { } seg)
+        {
+            var start = document.GetLocation(seg.Offset);
+            var end = document.GetLocation(seg.EndOffset);
+            startLine = start.Line;
+            endLine = end.Line;
+            column = Math.Max(0, start.Column - 1);
+        }
+        else
+        {
+            var caret = _editor.TextArea.Caret;
+            startLine = caret.Line;
+            endLine = document.LineCount;
+            column = Math.Max(0, caret.Column - 1);
+        }
+
+        return _multiCaret.PlaceColumnCarets(startLine, endLine, column);
+    }
 
     public bool ToggleBookmark()
     {
@@ -2064,6 +2187,7 @@ public partial class DocumentEditor : UserControl
     {
         UpdateCaretStatus();
         _occurrences?.OnCaretMoved();
+        _multiCaret?.OnCaretMoved();
         ScheduleCaretSettledHighlights();
         if (_editor != null &&
             _ghostSuggestion is { IsVisible: true } ghost &&
@@ -2097,7 +2221,7 @@ public partial class DocumentEditor : UserControl
             return;
 
         // Skip while an explicit multi-occurrence session is active.
-        if (_occurrences is { Count: > 1 })
+        if (HasMultiEditSession)
         {
             _wordHighlight.Clear();
         }
@@ -2129,6 +2253,12 @@ public partial class DocumentEditor : UserControl
             return;
         }
 
+        if (e.Text is { Length: > 0 } && TryHandleMultiCaretText(e.Text))
+        {
+            e.Handled = true;
+            return;
+        }
+
         // Skip over an already auto-inserted closer instead of doubling it.
         if (_settings?.Current.AutoCloseBrackets == true &&
             _editor?.Document != null &&
@@ -2144,6 +2274,12 @@ public partial class DocumentEditor : UserControl
     {
         if (_editor == null || _document == null || e.Text is not { Length: > 0 })
             return;
+
+        if (HasMultiEditSession)
+        {
+            ScheduleCaretSettledHighlights();
+            return;
+        }
 
         var ch = e.Text[0];
         if ((ch is '\n' or '\r') && _settings?.Current.AutoIndent != false)
@@ -2216,6 +2352,8 @@ public partial class DocumentEditor : UserControl
     {
         if (_editor == null || _document == null || _document.IsLargeFile || _document.IsReadOnly)
             return;
+        if (HasMultiEditSession)
+            return;
 
         var word = GetWordBeforeCaret();
         if (!force && word.Length < 2)
@@ -2236,6 +2374,8 @@ public partial class DocumentEditor : UserControl
     private async Task MaybeShowLspCompletionAsync(char ch)
     {
         if (_editor == null || _document == null || _lsp == null || _document.IsLargeFile)
+            return;
+        if (HasMultiEditSession)
             return;
         if (!char.IsLetterOrDigit(ch) && ch is not ('.' or '_'))
             return;
@@ -2320,6 +2460,131 @@ public partial class DocumentEditor : UserControl
         return _editor.Document.GetText(start, offset - start);
     }
 
+    private bool HasMultiEditSession =>
+        _occurrences is { Count: > 1 } || _multiCaret is { HasMultiple: true };
+
+    private bool TryHandleMultiCaretText(string text)
+    {
+        if (!MultiCursorActive || _document?.IsReadOnly == true)
+            return false;
+        if (_multiCaret is not { HasMultiple: true })
+            return false;
+        if (text is "\r" or "\n" or "\r\n")
+            return _multiCaret.TryInsertNewLine(GetDocumentNewLine());
+        return _multiCaret.TryInsert(text);
+    }
+
+    private bool TryHandleMultiCaretKey(KeyEventArgs e)
+    {
+        if (!MultiCursorActive || _multiCaret is not { HasMultiple: true } || _document?.IsReadOnly == true)
+            return false;
+
+        if (e.Key == Key.Back && _multiCaret.TryBackspace())
+        {
+            e.Handled = true;
+            return true;
+        }
+
+        if (e.Key == Key.Delete && _multiCaret.TryDelete())
+        {
+            e.Handled = true;
+            return true;
+        }
+
+        if (e.Key is Key.Return or Key.Enter)
+        {
+            if (_multiCaret.TryInsertNewLine(GetDocumentNewLine()))
+            {
+                e.Handled = true;
+                return true;
+            }
+        }
+
+        if (e.Key == Key.Tab &&
+            !e.KeyModifiers.HasFlag(KeyModifiers.Control) &&
+            !e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+        {
+            if (_multiCaret.TryInsert(GetIndentText()))
+            {
+                e.Handled = true;
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private string GetDocumentNewLine() =>
+        (_document?.LineEndingKind ?? LineEndingKind.Lf).ToNewLine();
+
+    private string GetIndentText()
+    {
+        var insertSpaces = _document?.InsertSpaces ?? _settings?.Current.InsertSpaces != false;
+        if (!insertSpaces)
+            return "\t";
+
+        var size = Math.Max(1, _settings?.Current.TabSize ?? 4);
+        return new string(' ', size);
+    }
+
+    private void OnEditorPointerPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!MultiCursorActive || _editor?.Document == null || _multiCaret == null)
+            return;
+        if (!e.GetCurrentPoint(_editor.TextArea).Properties.IsLeftButtonPressed)
+            return;
+        if (!e.KeyModifiers.HasFlag(KeyModifiers.Alt) ||
+            e.KeyModifiers.HasFlag(KeyModifiers.Control) ||
+            e.KeyModifiers.HasFlag(KeyModifiers.Shift))
+            return;
+
+        var point = e.GetPosition(_editor.TextArea.TextView);
+        var pos = _editor.TextArea.TextView.GetPosition(point + _editor.TextArea.TextView.ScrollOffset);
+        if (pos == null)
+            return;
+
+        // Defer add-caret until release so Alt+drag can still start a rectangular selection.
+        _altClickPending = true;
+        _altClickPoint = e.GetPosition(_editor.TextArea.TextView);
+    }
+
+    private void OnEditorPointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        if (!MultiCursorActive || _editor?.Document == null || _multiCaret == null)
+        {
+            _altClickPending = false;
+            _altClickPoint = null;
+            return;
+        }
+
+        var segments = _editor.TextArea.Selection.Segments?.ToList() ?? [];
+        if (segments.Count > 1)
+        {
+            _multiCaret.SetCaretsFromRanges(segments.Select(s => (s.StartOffset, s.Length)));
+            _altClickPending = false;
+            _altClickPoint = null;
+            return;
+        }
+
+        if (!_altClickPending || _altClickPoint is not { } start)
+            return;
+
+        var end = e.GetPosition(_editor.TextArea.TextView);
+        _altClickPending = false;
+        _altClickPoint = null;
+        if (Math.Abs(end.X - start.X) > 3 || Math.Abs(end.Y - start.Y) > 3)
+            return;
+
+        var pos = _editor.TextArea.TextView.GetPosition(end + _editor.TextArea.TextView.ScrollOffset);
+        if (pos == null)
+            return;
+
+        var offset = _editor.Document.GetOffset(pos.Value.Location);
+        if (_multiCaret.Count == 0)
+            _multiCaret.SyncPrimaryFromEditor();
+        _multiCaret.AddCaret(offset);
+    }
+
     private void OnEditorKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.Escape)
@@ -2344,6 +2609,13 @@ public partial class DocumentEditor : UserControl
                 e.Handled = true;
                 return;
             }
+
+            if (_multiCaret is { Count: > 0 })
+            {
+                _multiCaret.CollapseToPrimary();
+                e.Handled = true;
+                return;
+            }
         }
 
         if (e.Key == Key.Tab &&
@@ -2362,8 +2634,17 @@ public partial class DocumentEditor : UserControl
             return;
         }
 
+        if (TryHandleMultiCaretKey(e))
+            return;
+
         if (e.Key == Key.Space && e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
+            if (HasMultiEditSession)
+            {
+                e.Handled = true;
+                return;
+            }
+
             ShowWordCompletion(force: true);
             e.Handled = true;
             return;
@@ -2566,6 +2847,8 @@ public partial class DocumentEditor : UserControl
             return;
         if (!s.AiCompletionEnabled || !s.AiAutomatic || string.IsNullOrWhiteSpace(s.AiBaseUrl))
             return;
+        if (HasMultiEditSession)
+            return;
 
         _aiIdleTimer.Stop();
         _aiIdleTimer.Start();
@@ -2581,6 +2864,13 @@ public partial class DocumentEditor : UserControl
                 SetEditorStatus(_document.IsReadOnly
                     ? "AI completions unavailable in read-only buffers"
                     : "AI completions skipped for large files");
+            return;
+        }
+
+        if (HasMultiEditSession)
+        {
+            if (manual)
+                SetEditorStatus("AI completions skipped while multiple carets are active");
             return;
         }
 
