@@ -9,6 +9,11 @@
 
 
 
+
+## 0.5.20 - 2026-12-22
+
+- fix(editor): preserve multi-caret sessions and limit column insert
+- feat(editor): add feature-flagged true multi-cursor prototype
 ## 0.5.19 - 2026-12-20
 
 - feat(tabs): add pinned sticky tabs first in list
