@@ -164,6 +164,9 @@
                 <MenuItem Header="Select Current _Line" Command="{Binding SelectCurrentLineCommand}" InputGesture="Ctrl+L" />
                 <MenuItem Header="Add Next _Occurrence" Command="{Binding AddNextOccurrenceCommand}" InputGesture="Ctrl+D" />
                 <MenuItem Header="Select All Occurren_ces" Command="{Binding SelectAllOccurrencesCommand}" InputGesture="Ctrl+Shift+L" />
+                <MenuItem Header="Add Caret Abo_ve" Command="{Binding AddCaretAboveCommand}" InputGesture="Ctrl+Alt+Up" />
+                <MenuItem Header="Add Caret _Below" Command="{Binding AddCaretBelowCommand}" InputGesture="Ctrl+Alt+Down" />
+                <MenuItem Header="Column _Insert Carets" Command="{Binding ColumnInsertCaretsCommand}" InputGesture="Shift+Alt+Insert" />
                 <MenuItem Header="Jump to Matching _Bracket" Command="{Binding JumpToMatchingBracketCommand}" InputGesture="Ctrl+Shift+OemPipe" />
             </MenuItem>
             <MenuItem Header="F_ind">

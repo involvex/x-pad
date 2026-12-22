@@ -74,6 +74,9 @@ public class KeyBindingCatalogTests
     {
         Assert.Equal("Ctrl+P", KeyBindingCatalog.ResolveGesture("OpenQuickOpen", null));
         Assert.Equal("Ctrl+D", KeyBindingCatalog.ResolveGesture("AddNextOccurrence", null));
+        Assert.Equal("Ctrl+Alt+Up", KeyBindingCatalog.ResolveGesture("AddCaretAbove", null));
+        Assert.Equal("Ctrl+Alt+Down", KeyBindingCatalog.ResolveGesture("AddCaretBelow", null));
+        Assert.Equal("Shift+Alt+Insert", KeyBindingCatalog.ResolveGesture("ColumnInsertCarets", null));
         Assert.Equal("Shift+Alt+Down", KeyBindingCatalog.ResolveGesture("DuplicateLine", null));
         Assert.Equal("Ctrl+B", KeyBindingCatalog.ResolveGesture("ToggleExplorer", null));
         Assert.Equal("Ctrl+Alt+P", KeyBindingCatalog.ResolveGesture("Print", null));

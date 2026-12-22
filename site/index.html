@@ -144,7 +144,7 @@ pwsh scripts/publish-msix.ps1 `
           <h2>Editing</h2>
           <ul>
             <li>Find / replace in the current buffer; find/replace in open tabs (<span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>F</kbd></span>) and in the workspace folder (<span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>H</kbd></span>).</li>
-            <li>Bookmarks, bracket match/jump, multi-occurrence edit, rectangular selection (Alt+drag).</li>
+            <li>Bookmarks, bracket match/jump, multi-occurrence edit, rectangular selection (Alt+drag). Optional true multi-cursor (Preferences → Editor, off by default).</li>
             <li>Per-tab word wrap (<span class="kbd"><kbd>Alt</kbd><span class="plus">+</span><kbd>Z</kbd></span>); Preferences Word Wrap is the default for new tabs only.</li>
             <li>Per-buffer tabs vs spaces, detected from leading whitespace; status-bar toggle.</li>
             <li>Encoding + BOM + line endings preserved; re-decode from kept source bytes (UTF-8 / BOM / UTF-16 LE+BE / Latin-1).</li>
@@ -221,7 +221,9 @@ pwsh scripts/publish-msix.ps1 `
             <tbody>
               <tr><td>Duplicate / move line</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>D</kbd></span> / <span class="kbd"><kbd>Alt</kbd><span class="plus">+</span><kbd>↑</kbd></span> <span class="kbd"><kbd>↓</kbd></span></td></tr>
               <tr><td>Select line / all occurrences</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>L</kbd></span> / <span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>L</kbd></span></td></tr>
-              <tr><td>Add next occurrence</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Alt</kbd><span class="plus">+</span><kbd>→</kbd></span></td></tr>
+              <tr><td>Add next occurrence</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>D</kbd></span> / <span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Alt</kbd><span class="plus">+</span><kbd>→</kbd></span></td></tr>
+              <tr><td>Add caret above / below (multi-cursor flag)</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Alt</kbd><span class="plus">+</span><kbd>↑</kbd></span> / <span class="kbd"><kbd>↓</kbd></span></td></tr>
+              <tr><td>Column insert carets (multi-cursor flag)</td><td><span class="kbd"><kbd>Shift</kbd><span class="plus">+</span><kbd>Alt</kbd><span class="plus">+</span><kbd>Insert</kbd></span></td></tr>
               <tr><td>Toggle comment</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>/</kbd></span></td></tr>
               <tr><td>Format document</td><td><span class="kbd"><kbd>Shift</kbd><span class="plus">+</span><kbd>Alt</kbd><span class="plus">+</span><kbd>F</kbd></span></td></tr>
               <tr><td>Word wrap</td><td><span class="kbd"><kbd>Alt</kbd><span class="plus">+</span><kbd>Z</kbd></span></td></tr>

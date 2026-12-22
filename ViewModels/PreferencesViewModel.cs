@@ -88,6 +88,9 @@ public partial class PreferencesViewModel : ViewModelBase
     private bool autoCloseBrackets = true;
 
     [ObservableProperty]
+    private bool multiCursorEnabled;
+
+    [ObservableProperty]
     private bool autoIndent = true;
 
     [ObservableProperty]
@@ -191,6 +194,7 @@ public partial class PreferencesViewModel : ViewModelBase
         IndentGuides = settings.IndentGuides;
         WordCompletion = settings.WordCompletion;
         AutoCloseBrackets = settings.AutoCloseBrackets;
+        MultiCursorEnabled = settings.MultiCursorEnabled;
         AutoIndent = settings.AutoIndent;
         TrimTrailingWhitespaceOnSave = settings.TrimTrailingWhitespaceOnSave;
         EnsureFinalNewlineOnSave = settings.EnsureFinalNewlineOnSave;
@@ -226,6 +230,7 @@ public partial class PreferencesViewModel : ViewModelBase
             IndentGuides = IndentGuides,
             WordCompletion = WordCompletion,
             AutoCloseBrackets = AutoCloseBrackets,
+            MultiCursorEnabled = MultiCursorEnabled,
             AutoIndent = AutoIndent,
             TrimTrailingWhitespaceOnSave = TrimTrailingWhitespaceOnSave,
             EnsureFinalNewlineOnSave = EnsureFinalNewlineOnSave,
