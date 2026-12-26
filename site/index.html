@@ -59,6 +59,7 @@
             <li><strong>Syntax &amp; themes</strong> TextMate highlighting; Dark, Light, System, Monokai, Hacker, AMOLED, GitHub.</li>
             <li><strong>Shortcuts</strong> VS Code-style defaults (<code>Ctrl+P</code> Quick Open, <code>Ctrl+D</code> multi-cursor, <code>Ctrl+B</code> Explorer).</li>
             <li><strong>Find everywhere</strong> In buffer, open tabs, or folder — case, whole word, regex.</li>
+            <li><strong>Compare</strong> Buffer vs saved copy, or two files — side-by-side and unified diffs.</li>
             <li><strong>File fidelity</strong> Encoding, BOM, and CRLF/LF/CR preserved on save.</li>
             <li><strong>Workspace</strong> Open Folder explorer; find/replace on disk under the root.</li>
             <li><strong>Optional LSP</strong> Hover, definition, references, workspace symbols, outline, code actions, rename.</li>
@@ -144,6 +145,7 @@ pwsh scripts/publish-msix.ps1 `
           <h2>Editing</h2>
           <ul>
             <li>Find / replace in the current buffer; find/replace in open tabs (<span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>F</kbd></span>) and in the workspace folder (<span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>H</kbd></span>).</li>
+            <li>Compare with Saved (<span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Alt</kbd><span class="plus">+</span><kbd>D</kbd></span>) and Compare Files (<span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Alt</kbd><span class="plus">+</span><kbd>C</kbd></span>): side-by-side or unified line diff. Files over 8&nbsp;MB are skipped.</li>
             <li>Bookmarks, bracket match/jump, multi-occurrence edit, rectangular selection (Alt+drag). Optional true multi-cursor (Preferences → Editor, off by default).</li>
             <li>Per-tab word wrap (<span class="kbd"><kbd>Alt</kbd><span class="plus">+</span><kbd>Z</kbd></span>); Preferences Word Wrap is the default for new tabs only.</li>
             <li>Per-buffer tabs vs spaces, detected from leading whitespace; status-bar toggle.</li>
@@ -197,6 +199,8 @@ pwsh scripts/publish-msix.ps1 `
               <tr><td>Close tab / Reopen</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>W</kbd></span> / <span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>T</kbd></span></td></tr>
               <tr><td>Next / previous tab</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Tab</kbd></span> / <span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>Tab</kbd></span></td></tr>
               <tr><td>Print</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>P</kbd></span></td></tr>
+              <tr><td>Compare with Saved</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Alt</kbd><span class="plus">+</span><kbd>D</kbd></span></td></tr>
+              <tr><td>Compare Files</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Alt</kbd><span class="plus">+</span><kbd>C</kbd></span></td></tr>
             </tbody>
           </table>
 

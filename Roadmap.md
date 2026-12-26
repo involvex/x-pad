@@ -4,7 +4,6 @@
 
 ## Later
 - [ ] FEAT-018 remaining test gaps (PdfExportService, PrintService, EditorThemeService, LspManager)
-- [ ] FEAT-002 Diff engine + side-by-side Compare view
 - [ ] FEAT-004 Named sessions + multi-root workspace roots
 - [ ] FEAT-005 completionItem/resolve, docs popup, LSP snippets
 - [ ] FEAT-009 foldingRange, documentHighlight, selectionRange
@@ -21,6 +20,7 @@
 - [ ] FEAT-022 cross-platform printing, FEAT-024 settings import/export
 
 ## Done
+- [x] FEAT-002 Diff engine + Compare view (Compare with Saved / Compare Files; side-by-side + unified; `Ctrl+Alt+D` / `Ctrl+Alt+C`)
 - [x] FEAT-001 True multi-cursor prototype (`MultiCursorEnabled` default off; independent carets, column insert, occurrence Ctrl+D remains default)
 - [x] FEAT-006 Problems/Diagnostics dock (aggregate publishDiagnostics; click-to-navigate; Ctrl+Shift+M)
 - [x] FEAT-008 LSP signature help (`textDocument/signatureHelp`; `(`/`,` + Ctrl+Shift+Space)

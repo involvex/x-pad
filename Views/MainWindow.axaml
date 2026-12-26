@@ -110,6 +110,8 @@
                 <MenuItem Header="Copy Full _Path" Command="{Binding CopyFullPathCommand}" />
                 <MenuItem Header="Reveal in E_xplorer" Command="{Binding RevealInExplorerCommand}" />
                 <MenuItem Header="_Reload from Disk" Command="{Binding ReloadFromDiskCommand}" />
+                <MenuItem Header="Compare with Sa_ved" Command="{Binding CompareWithSavedCommand}" InputGesture="Ctrl+Alt+D" />
+                <MenuItem Header="Compare _Files..." Command="{Binding CompareFilesCommand}" InputGesture="Ctrl+Alt+C" />
                 <Separator />
                 <MenuItem Header="_Close Tab" Command="{Binding CloseTabCommand}" InputGesture="Ctrl+W" />
                 <MenuItem Header="Reopen Closed Tab" Command="{Binding ReopenClosedTabCommand}" InputGesture="Ctrl+Shift+T" />

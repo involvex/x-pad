@@ -393,6 +393,8 @@ public partial class MainWindowViewModel
             Entry("File: Copy Full Path", null, "File", () => CopyFullPath(SelectedTab)),
             Entry("File: Reveal in Explorer", null, "File", () => { RevealInExplorer(SelectedTab); return Task.CompletedTask; }),
             Entry("File: Reload from Disk", null, "File", () => ReloadFromDisk()),
+            Entry("File: Compare with Saved", "Ctrl+Alt+D", "File", () => CompareWithSaved()),
+            Entry("File: Compare Files…", "Ctrl+Alt+C", "File", () => CompareFiles()),
             Entry("File: Exit", "Alt+F4", "File", () => { Exit(); return Task.CompletedTask; }),
 
             Entry("Edit: Find…", "Ctrl+F", "Edit", () => { Find(); return Task.CompletedTask; }),

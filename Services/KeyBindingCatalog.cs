@@ -29,6 +29,8 @@ public static class KeyBindingCatalog
         new("NewWindow", "New window", "Ctrl+Shift+N", "NewWindowCommand"),
         new("OpenFile", "Open file", "Ctrl+O", "OpenFileCommand"),
         new("OpenFolder", "Open folder", "Ctrl+Shift+O", "OpenFolderCommand"),
+        new("CompareWithSaved", "Compare with saved", "Ctrl+Alt+D", "CompareWithSavedCommand"),
+        new("CompareFiles", "Compare files", "Ctrl+Alt+C", "CompareFilesCommand"),
         new("SaveFile", "Save", "Ctrl+S", "SaveFileCommand"),
         new("SaveFileAs", "Save as", "Ctrl+Shift+S", "SaveFileAsCommand"),
         new("CloseTab", "Close tab", "Ctrl+W", "CloseTabCommand"),
