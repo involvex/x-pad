@@ -87,6 +87,8 @@ public class KeyBindingCatalogTests
         Assert.Equal("Alt+L", KeyBindingCatalog.ResolveGesture("FindInSelection", null));
         Assert.Equal("Ctrl+Shift+M", KeyBindingCatalog.ResolveGesture("ToggleProblems", null));
         Assert.Equal("Ctrl+Shift+Space", KeyBindingCatalog.ResolveGesture("TriggerSignatureHelp", null));
+        Assert.Equal("Ctrl+Alt+D", KeyBindingCatalog.ResolveGesture("CompareWithSaved", null));
+        Assert.Equal("Ctrl+Alt+C", KeyBindingCatalog.ResolveGesture("CompareFiles", null));
         Assert.Null(KeyBindingCatalog.ValidateOverrides(KeyBindingCatalog.VsCodePreset));
     }
 

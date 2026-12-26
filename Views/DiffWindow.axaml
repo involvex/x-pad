@@ -1,0 +1,113 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:x_pad.ViewModels"
+        x:Class="x_pad.Views.DiffWindow"
+        x:DataType="vm:DiffViewModel"
+        Title="Compare"
+        Width="960"
+        Height="640"
+        MinWidth="640"
+        MinHeight="400"
+        WindowStartupLocation="CenterOwner"
+        CanResize="True">
+    <DockPanel Margin="12">
+        <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,8">
+            <TextBlock Text="{Binding SummaryText}" FontWeight="SemiBold" />
+            <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
+                <TextBlock Grid.Column="0"
+                           VerticalAlignment="Center"
+                           Opacity="0.75"
+                           Text="F7 previous change · F8 next change · Esc close" />
+                <Button Grid.Column="1"
+                        Content="Side by side"
+                        Command="{Binding ShowSideBySideCommand}"
+                        MinWidth="96" />
+                <Button Grid.Column="2"
+                        Content="Unified"
+                        Command="{Binding ShowUnifiedCommand}"
+                        MinWidth="80" />
+                <Button Grid.Column="3"
+                        Content="Previous"
+                        Command="{Binding PreviousChangeCommand}"
+                        MinWidth="80" />
+                <Button Grid.Column="4"
+                        Content="Next"
+                        Command="{Binding NextChangeCommand}"
+                        MinWidth="72" />
+            </Grid>
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="8" IsVisible="{Binding IsSideBySide}">
+                <TextBlock Grid.Column="0"
+                           Text="{Binding LeftTitle}"
+                           FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis" />
+                <TextBlock Grid.Column="1"
+                           Text="{Binding RightTitle}"
+                           FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis" />
+            </Grid>
+        </StackPanel>
+
+        <Grid>
+            <TextBox IsVisible="{Binding IsUnified}"
+                     Text="{Binding UnifiedText}"
+                     IsReadOnly="True"
+                     AcceptsReturn="True"
+                     TextWrapping="NoWrap"
+                     FontFamily="Cascadia Code, Consolas, monospace"
+                     FontSize="12" />
+
+            <Grid ColumnDefinitions="*,*"
+                  ColumnSpacing="8"
+                  IsVisible="{Binding IsSideBySide}">
+                <ListBox x:Name="LeftList"
+                         Grid.Column="0"
+                         ItemsSource="{Binding Rows}"
+                         SelectedIndex="{Binding SelectedIndex}"
+                         FontFamily="Cascadia Code, Consolas, monospace"
+                         FontSize="12">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DiffRowViewModel">
+                            <Border Background="{Binding Background}" Padding="4,1">
+                                <Grid ColumnDefinitions="18,40,*">
+                                    <TextBlock Grid.Column="0" Text="{Binding KindGlyph}" Opacity="0.8" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding LeftNumberDisplay}"
+                                               Opacity="0.55"
+                                               TextAlignment="Right"
+                                               Margin="0,0,8,0" />
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding LeftText}"
+                                               TextWrapping="NoWrap" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+                <ListBox x:Name="RightList"
+                         Grid.Column="1"
+                         ItemsSource="{Binding Rows}"
+                         SelectedIndex="{Binding SelectedIndex}"
+                         FontFamily="Cascadia Code, Consolas, monospace"
+                         FontSize="12">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:DiffRowViewModel">
+                            <Border Background="{Binding Background}" Padding="4,1">
+                                <Grid ColumnDefinitions="18,40,*">
+                                    <TextBlock Grid.Column="0" Text="{Binding KindGlyph}" Opacity="0.8" />
+                                    <TextBlock Grid.Column="1"
+                                               Text="{Binding RightNumberDisplay}"
+                                               Opacity="0.55"
+                                               TextAlignment="Right"
+                                               Margin="0,0,8,0" />
+                                    <TextBlock Grid.Column="2"
+                                               Text="{Binding RightText}"
+                                               TextWrapping="NoWrap" />
+                                </Grid>
+                            </Border>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </Grid>
+        </Grid>
+    </DockPanel>
+</Window>

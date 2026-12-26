@@ -85,7 +85,7 @@ PowerShell scripts live in `scripts/`: `publish-win-x64.ps1`,
   SettingsService, RecoveryService, OpenFileWatcher, TabSearch, DiskSearch / DiskReplace,
   WorkspaceService, LargeFilePolicy, FormatService / FormatCommandHelper,
   EditorThemeService, SingleInstanceService, UpdateService (GitHub Releases),
-  LanguageHelper, Ai/* (OpenAI-compatible inline completion), Lsp/*
+  LanguageHelper, DiffService, Ai/* (OpenAI-compatible inline completion), Lsp/*
 - **Editor/** — completion helpers, IndentStyle detection, InlineGhostText (AI preview), OccurrenceSelectionController, MultiCaretController
 - **Models/** — AppSettings, FileSnapshot, LineEndingKind
 
@@ -107,6 +107,7 @@ PowerShell scripts live in `scripts/`: `publish-win-x64.ps1`,
 - Case/sort/join/trim + remove empty/duplicate lines; insert spaces vs tabs pref; trim + final newline on save; optional `.bak` backup on save
 - Format Document (`Shift+Alt+F`) / format on save: external `FormatCommand` with `$FILE` when set, else LSP document formatting; optional extension filter
 - Find / replace in open tabs (`Ctrl+Shift+F`): match case, whole word, regex, replace / replace all (500-hit cap)
+- Compare with Saved (`Ctrl+Alt+D`) and Compare Files (`Ctrl+Alt+C`): line-level side-by-side / unified diff; files over 8 MB are skipped
 - Open Folder (`Ctrl+Shift+O`) + explorer sidebar (context menu: new file/folder, rename, delete to recycle bin, copy/cut/paste, refresh); View → Explorer opens last workspace or home when none is open; find/replace in folder (`Ctrl+Shift+H`); excludes `.git` / `node_modules` / `bin` / `obj` / `.vs`; LSP `rootUri` follows the workspace folder
 - Optional autosave (prefs: interval seconds; 0 = off)
 - Word completion (`Ctrl+Space`) + optional stdio LSP (completion / hover / signature help on `(`/`,` or `Ctrl+Shift+Space`; diagnostics + squiggles + Problems dock `Ctrl+Shift+M`; F12 definition; Shift+F12 references; Ctrl+T workspace symbols with `workspaceSymbol/resolve` for URI-only hits; Ctrl+Shift+. outline; Ctrl+. code actions with WorkspaceEdit text edits + create/rename/delete files + `workspace/executeCommand`; Ctrl+Shift+R rename symbol; `textDocument/formatting` when `FormatCommand` is blank)
