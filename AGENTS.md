@@ -86,7 +86,7 @@ PowerShell scripts live in `scripts/`: `publish-win-x64.ps1`,
   WorkspaceService, LargeFilePolicy, FormatService / FormatCommandHelper,
   EditorThemeService, SingleInstanceService, UpdateService (GitHub Releases),
   LanguageHelper, DiffService, Ai/* (OpenAI-compatible inline completion), Lsp/*
-- **Editor/** — completion helpers, IndentStyle detection, InlineGhostText (AI preview), OccurrenceSelectionController, MultiCaretController
+- **Editor/** — completion helpers (word + LSP insert/snippets), IndentStyle detection, InlineGhostText (AI preview), OccurrenceSelectionController, MultiCaretController
 - **Models/** — AppSettings, FileSnapshot, LineEndingKind
 
 ## Features
@@ -110,7 +110,7 @@ PowerShell scripts live in `scripts/`: `publish-win-x64.ps1`,
 - Compare with Saved (`Ctrl+Alt+D`) and Compare Files (`Ctrl+Alt+C`): line-level side-by-side / unified diff; files over 8 MB are skipped
 - Open Folder (`Ctrl+Shift+O`) + explorer sidebar (context menu: new file/folder, rename, delete to recycle bin, copy/cut/paste, refresh); View → Explorer opens last workspace or home when none is open; find/replace in folder (`Ctrl+Shift+H`); excludes `.git` / `node_modules` / `bin` / `obj` / `.vs`; LSP `rootUri` follows the workspace folder
 - Optional autosave (prefs: interval seconds; 0 = off)
-- Word completion (`Ctrl+Space`) + optional stdio LSP (completion / hover / signature help on `(`/`,` or `Ctrl+Shift+Space`; diagnostics + squiggles + Problems dock `Ctrl+Shift+M`; F12 definition; Shift+F12 references; Ctrl+T workspace symbols with `workspaceSymbol/resolve` for URI-only hits; Ctrl+Shift+. outline; Ctrl+. code actions with WorkspaceEdit text edits + create/rename/delete files + `workspace/executeCommand`; Ctrl+Shift+R rename symbol; `textDocument/formatting` when `FormatCommand` is blank)
+- Word completion (`Ctrl+Space`) + optional stdio LSP (completion with docs, `completionItem/resolve`, `textEdit` / snippets / `additionalTextEdits`; hover; signature help on `(`/`,` or `Ctrl+Shift+Space`; diagnostics + squiggles + Problems dock `Ctrl+Shift+M`; F12 definition; Shift+F12 references; Ctrl+T workspace symbols with `workspaceSymbol/resolve` for URI-only hits; Ctrl+Shift+. outline; Ctrl+. code actions with WorkspaceEdit text edits + create/rename/delete files + `workspace/executeCommand`; Ctrl+Shift+R rename symbol; `textDocument/formatting` when `FormatCommand` is blank)
 - Optional AI ghost-text completions (default `Ctrl+Alt+Space`, Preferences → AI trigger key / Shortcuts; Tab accept) via OpenAI-compatible providers (Kilo Free = `kilo-auto/free` + Gateway API key; Ollama / custom); AI Debug dock (`Ctrl+Shift+D` / Preferences → AI debug mode); off by default
 - Encoding + BOM + CRLF/LF/CR preserved on save; re-decode from kept source bytes (UTF-8 / BOM / UTF-16 LE+BE / Latin-1)
 - Read-only mode (from file attributes + File menu toggle); status-bar `RO` indicator

@@ -86,6 +86,21 @@
                                    IsVisible="False" />
                     </StackPanel>
                 </Border>
+                <Border x:Name="CompletionDocsPopup"
+                        IsVisible="False"
+                        IsHitTestVisible="False"
+                        Background="#2D2D2D"
+                        BorderBrush="#454545"
+                        BorderThickness="1"
+                        CornerRadius="4"
+                        Padding="10,6"
+                        MaxWidth="420"
+                        ZIndex="4">
+                    <TextBlock x:Name="CompletionDocsText"
+                               FontSize="11"
+                               Foreground="#C8C8C8"
+                               TextWrapping="Wrap" />
+                </Border>
             </Canvas>
         </Grid>
 

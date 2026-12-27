@@ -66,6 +66,10 @@ public partial class DocumentEditor : UserControl
     private readonly WordListCache _wordListCache = new();
     private CancellationTokenSource? _lspCompletionCts;
     private int _lspCompletionVersion;
+    private CancellationTokenSource? _lspResolveCts;
+    private int _lspResolveVersion;
+    private LspClient? _lspCompletionClient;
+    private bool _completionDocsVisible;
     private CancellationTokenSource? _signatureHelpCts;
     private int _signatureHelpVersion;
     private bool _signatureHelpVisible;
@@ -2190,6 +2194,8 @@ public partial class DocumentEditor : UserControl
 
         if (_signatureHelpVisible)
             UpdateSignatureHelpPosition();
+        if (_completionDocsVisible)
+            UpdateCompletionDocsPosition();
     }
 
     private void UpdateBracketHighlight()
@@ -2398,7 +2404,11 @@ public partial class DocumentEditor : UserControl
                 return;
 
             var caret = _editor.TextArea.Caret;
-            var items = await client.CompletionAsync(uri, caret.Line - 1, caret.Column - 1);
+            var items = await client.CompletionAsync(
+                uri,
+                caret.Line - 1,
+                caret.Column - 1,
+                triggerCharacter: ch.ToString());
             if (items.Count == 0 || ct.IsCancellationRequested || version != _lspCompletionVersion)
                 return;
 
@@ -2406,9 +2416,8 @@ public partial class DocumentEditor : UserControl
             {
                 if (version != _lspCompletionVersion)
                     return;
-                ShowCompletion(items.Select(i => new WordCompletionData(
-                    i.InsertText ?? i.Label,
-                    i.Detail ?? i.Label)));
+                _lspCompletionClient = client;
+                ShowCompletion(items.Select(i => new LspCompletionData(i)), lspDocs: true);
             });
         }
         catch (OperationCanceledException)
@@ -2417,24 +2426,146 @@ public partial class DocumentEditor : UserControl
         }
     }
 
-    private void ShowCompletion(IEnumerable<WordCompletionData> items)
+    private void ShowCompletion(IEnumerable<ICompletionData> items, bool lspDocs = false)
     {
         if (_editor == null)
             return;
 
         // Word/LSP popup wins over AI ghost text.
         ClearGhostSuggestion();
+        HideCompletionDocs();
         _completionWindow?.Close();
         _completionWindow = new CompletionWindow(_editor.TextArea);
         var prefix = GetWordBeforeCaret();
         _completionWindow.StartOffset = Math.Max(0, _editor.CaretOffset - prefix.Length);
-        _completionWindow.Closed += (_, _) => _completionWindow = null;
+        _completionWindow.Closed += (_, _) =>
+        {
+            _completionWindow = null;
+            _lspCompletionClient = null;
+            HideCompletionDocs();
+        };
         foreach (var item in items)
             _completionWindow.CompletionList.CompletionData.Add(item);
+        if (lspDocs)
+        {
+            _completionWindow.CompletionList.SelectionChanged += OnLspCompletionSelectionChanged;
+            _completionWindow.CompletionList.SelectedItem ??=
+                _completionWindow.CompletionList.CompletionData.FirstOrDefault();
+            _ = RefreshCompletionDocsAsync();
+        }
         if (_completionWindow.CompletionList.CompletionData.Count > 0)
             _completionWindow.Show();
         else
+        {
             _completionWindow = null;
+            _lspCompletionClient = null;
+        }
+    }
+
+    private void OnLspCompletionSelectionChanged(object? sender, SelectionChangedEventArgs e) =>
+        _ = RefreshCompletionDocsAsync();
+
+    private async Task RefreshCompletionDocsAsync()
+    {
+        if (_completionWindow?.CompletionList.SelectedItem is not LspCompletionData data)
+        {
+            HideCompletionDocs();
+            return;
+        }
+
+        ShowCompletionDocs(data.Item);
+
+        var client = _lspCompletionClient;
+        if (client == null || !client.SupportsCompletionResolve)
+            return;
+        if (!string.IsNullOrWhiteSpace(data.Item.Documentation) &&
+            data.Item.AdditionalTextEdits.Count > 0)
+            return;
+
+        _lspResolveCts?.Cancel();
+        _lspResolveCts?.Dispose();
+        _lspResolveCts = new CancellationTokenSource();
+        var ct = _lspResolveCts.Token;
+        var version = ++_lspResolveVersion;
+
+        try
+        {
+            var resolved = await client.ResolveCompletionAsync(data.Item);
+            if (resolved == null || ct.IsCancellationRequested || version != _lspResolveVersion)
+                return;
+
+            await Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (version != _lspResolveVersion)
+                    return;
+                if (_completionWindow?.CompletionList.SelectedItem != data)
+                    return;
+                data.ApplyResolved(resolved);
+                ShowCompletionDocs(data.Item);
+            });
+        }
+        catch (OperationCanceledException)
+        {
+            // Selection moved before resolve completed.
+        }
+        catch
+        {
+            // Resolve is optional; keep the original item.
+        }
+    }
+
+    private void ShowCompletionDocs(LspCompletionItem item)
+    {
+        var docs = item.Documentation ?? item.Detail;
+        if (CompletionDocsPopup == null || CompletionDocsText == null || string.IsNullOrWhiteSpace(docs))
+        {
+            HideCompletionDocs();
+            return;
+        }
+
+        CompletionDocsText.Text = docs;
+        CompletionDocsPopup.IsVisible = true;
+        _completionDocsVisible = true;
+        UpdateCompletionDocsPosition();
+        Dispatcher.UIThread.Post(UpdateCompletionDocsPosition, DispatcherPriority.Loaded);
+    }
+
+    private void HideCompletionDocs()
+    {
+        _lspResolveCts?.Cancel();
+        if (CompletionDocsPopup != null)
+            CompletionDocsPopup.IsVisible = false;
+        _completionDocsVisible = false;
+    }
+
+    private void UpdateCompletionDocsPosition()
+    {
+        if (_editor == null ||
+            CompletionDocsPopup == null ||
+            GhostOverlay == null ||
+            !_completionDocsVisible)
+            return;
+
+        var textView = _editor.TextArea.TextView;
+        textView.EnsureVisualLines();
+        if (!textView.VisualLinesValid)
+            return;
+
+        var caret = _editor.TextArea.Caret;
+        var pos = new TextViewPosition(caret.Line, caret.Column);
+        var point = textView.GetVisualPosition(pos, VisualYPosition.LineBottom) - textView.ScrollOffset;
+        var inOverlay = textView.TranslatePoint(point, GhostOverlay);
+        if (inOverlay == null)
+            return;
+
+        CompletionDocsPopup.Measure(Size.Infinity);
+        var size = CompletionDocsPopup.DesiredSize;
+        var x = inOverlay.Value.X + 280;
+        var y = inOverlay.Value.Y + 4;
+        var maxX = Math.Max(4, GhostOverlay.Bounds.Width - size.Width - 4);
+        var maxY = Math.Max(4, GhostOverlay.Bounds.Height - size.Height - 4);
+        Canvas.SetLeft(CompletionDocsPopup, Math.Clamp(x, 4, maxX));
+        Canvas.SetTop(CompletionDocsPopup, Math.Clamp(y, 4, maxY));
     }
 
     private string GetWordBeforeCaret()

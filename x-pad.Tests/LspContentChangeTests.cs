@@ -103,4 +103,16 @@ public class LspContentChangeTests
         Assert.True(LspCapabilities.SupportsDocumentFormatting(JsonNode.Parse(
             """{"capabilities":{"documentFormattingProvider":{"workDoneProgress":true}}}""")));
     }
+
+    [Fact]
+    public void SupportsCompletionResolve_reads_boolean_and_options()
+    {
+        Assert.False(LspCapabilities.SupportsCompletionResolve(null));
+        Assert.False(LspCapabilities.SupportsCompletionResolve(JsonNode.Parse(
+            """{"capabilities":{"completionProvider":true}}""")));
+        Assert.False(LspCapabilities.SupportsCompletionResolve(JsonNode.Parse(
+            """{"capabilities":{"completionProvider":{"resolveProvider":false}}}""")));
+        Assert.True(LspCapabilities.SupportsCompletionResolve(JsonNode.Parse(
+            """{"capabilities":{"completionProvider":{"resolveProvider":true,"triggerCharacters":["."]}}}""")));
+    }
 }

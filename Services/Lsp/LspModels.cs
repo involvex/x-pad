@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace x_pad.Services.Lsp;
@@ -38,17 +39,26 @@ public sealed class LspDiagnostic
 
 public sealed class LspCompletionItem
 {
-    [JsonPropertyName("label")]
     public string Label { get; set; } = "";
-
-    [JsonPropertyName("detail")]
     public string? Detail { get; set; }
-
-    [JsonPropertyName("insertText")]
+    public string? Documentation { get; set; }
     public string? InsertText { get; set; }
-
-    [JsonPropertyName("kind")]
+    public int? InsertTextFormat { get; set; }
+    public string? FilterText { get; set; }
+    public string? SortText { get; set; }
     public int? Kind { get; set; }
+    public LspTextEdit? TextEdit { get; set; }
+    public IReadOnlyList<LspTextEdit> AdditionalTextEdits { get; set; } = [];
+
+    /// <summary>Original completion JSON (including <c>data</c>) for <c>completionItem/resolve</c>.</summary>
+    public JsonNode? Raw { get; set; }
+
+    public bool IsSnippet => InsertTextFormat == 2;
+
+    public string InsertionText =>
+        !string.IsNullOrEmpty(InsertText) ? InsertText! :
+        !string.IsNullOrEmpty(TextEdit?.NewText) ? TextEdit!.NewText :
+        Label;
 }
 
 public sealed class LspHover
