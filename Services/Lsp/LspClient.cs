@@ -37,6 +37,7 @@ public sealed class LspClient : IAsyncDisposable
     private bool _supportsWorkspaceSymbol;
     private bool _supportsWorkspaceSymbolResolve;
     private bool _supportsDocumentFormatting;
+    private bool _supportsCompletionResolve;
     private readonly string _rootUri;
     private int _applyEditInFlight;
     private TaskCompletionSource _applyEditsIdle = NewIdleTcs();
@@ -61,6 +62,9 @@ public sealed class LspClient : IAsyncDisposable
 
     /// <summary>True when the server advertised <c>documentFormattingProvider</c>.</summary>
     public bool SupportsDocumentFormatting => _supportsDocumentFormatting;
+
+    /// <summary>True when the server advertised <c>completionProvider.resolveProvider</c>.</summary>
+    public bool SupportsCompletionResolve => _supportsCompletionResolve;
 
     public event Action<string, IReadOnlyList<LspDiagnostic>>? DiagnosticsReceived;
 
@@ -129,7 +133,22 @@ public sealed class LspClient : IAsyncDisposable
                 {
                     ["completion"] = new JsonObject
                     {
-                        ["completionItem"] = new JsonObject { ["snippetSupport"] = false }
+                        ["contextSupport"] = true,
+                        ["completionItem"] = new JsonObject
+                        {
+                            ["snippetSupport"] = true,
+                            ["insertReplaceSupport"] = true,
+                            ["documentationFormat"] = new JsonArray("plaintext", "markdown"),
+                            ["resolveSupport"] = new JsonObject
+                            {
+                                ["properties"] = new JsonArray
+                                {
+                                    "documentation",
+                                    "detail",
+                                    "additionalTextEdits"
+                                }
+                            }
+                        }
                     },
                     ["hover"] = new JsonObject(),
                     ["signatureHelp"] = new JsonObject
@@ -214,6 +233,7 @@ public sealed class LspClient : IAsyncDisposable
         _supportsWorkspaceSymbol = LspCapabilities.SupportsWorkspaceSymbol(result);
         _supportsWorkspaceSymbolResolve = LspCapabilities.SupportsWorkspaceSymbolResolve(result);
         _supportsDocumentFormatting = LspCapabilities.SupportsDocumentFormatting(result);
+        _supportsCompletionResolve = LspCapabilities.SupportsCompletionResolve(result);
         await NotifyAsync("initialized", new JsonObject());
         _initialized = true;
     }
@@ -310,18 +330,69 @@ public sealed class LspClient : IAsyncDisposable
         });
     }
 
-    public async Task<IReadOnlyList<LspCompletionItem>> CompletionAsync(string uri, int line, int character)
+    public async Task<IReadOnlyList<LspCompletionItem>> CompletionAsync(
+        string uri,
+        int line,
+        int character,
+        string? triggerCharacter = null)
     {
         if (!_initialized)
             return [];
 
-        var result = await RequestAsync("textDocument/completion", new JsonObject
+        var parms = new JsonObject
         {
             ["textDocument"] = new JsonObject { ["uri"] = uri },
             ["position"] = new JsonObject { ["line"] = line, ["character"] = character }
-        });
+        };
 
-        return ParseCompletion(result);
+        if (!string.IsNullOrEmpty(triggerCharacter))
+        {
+            parms["context"] = new JsonObject
+            {
+                ["triggerKind"] = 2,
+                ["triggerCharacter"] = triggerCharacter
+            };
+        }
+        else
+        {
+            parms["context"] = new JsonObject
+            {
+                ["triggerKind"] = 1
+            };
+        }
+
+        try
+        {
+            var result = await RequestAsync("textDocument/completion", parms);
+            return LspCompletionParser.ParseCompletion(result);
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// Resolve a completion item that omitted docs or extra edits until follow-up.
+    /// Returns null when resolve is unsupported, the item has no raw JSON, or the request fails.
+    /// </summary>
+    public async Task<LspCompletionItem?> ResolveCompletionAsync(LspCompletionItem item)
+    {
+        if (!_initialized || !_supportsCompletionResolve || item.Raw is not JsonObject)
+            return null;
+
+        try
+        {
+            if (item.Raw.DeepClone() is not JsonObject raw)
+                return null;
+
+            var result = await RequestAsync("completionItem/resolve", raw);
+            return LspCompletionParser.ParseItem(result);
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     public async Task<string?> HoverAsync(string uri, int line, int character)
@@ -684,35 +755,6 @@ public sealed class LspClient : IAsyncDisposable
             return;
 
         await Task.WhenAny(idle, Task.Delay(timeout));
-    }
-
-    private static IReadOnlyList<LspCompletionItem> ParseCompletion(JsonNode? node)
-    {
-        if (node == null)
-            return [];
-
-        JsonArray? items = null;
-        if (node is JsonArray arr)
-            items = arr;
-        else if (node["items"] is JsonArray nested)
-            items = nested;
-
-        if (items == null)
-            return [];
-
-        var list = new List<LspCompletionItem>();
-        foreach (var item in items)
-        {
-            if (item == null) continue;
-            list.Add(new LspCompletionItem
-            {
-                Label = item["label"]?.GetValue<string>() ?? "",
-                Detail = item["detail"]?.GetValue<string>(),
-                InsertText = item["insertText"]?.GetValue<string>(),
-                Kind = item["kind"]?.GetValue<int>()
-            });
-        }
-        return list;
     }
 
     private static string? ParseHover(JsonNode? node)
