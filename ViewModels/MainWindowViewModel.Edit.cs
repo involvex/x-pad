@@ -189,6 +189,20 @@ public partial class MainWindowViewModel
     }
 
     [RelayCommand]
+    private void ExpandSelection()
+    {
+        GetSelectedEditor()?.ExpandSelection();
+        SetTransientStatus("Expanded selection");
+    }
+
+    [RelayCommand]
+    private void ShrinkSelection()
+    {
+        GetSelectedEditor()?.ShrinkSelection();
+        SetTransientStatus("Shrunk selection");
+    }
+
+    [RelayCommand]
     private void TriggerCompletions()
     {
         GetSelectedEditor()?.TriggerWordCompletion();

@@ -89,6 +89,8 @@ public class KeyBindingCatalogTests
         Assert.Equal("Ctrl+Shift+Space", KeyBindingCatalog.ResolveGesture("TriggerSignatureHelp", null));
         Assert.Equal("Ctrl+Alt+D", KeyBindingCatalog.ResolveGesture("CompareWithSaved", null));
         Assert.Equal("Ctrl+Alt+C", KeyBindingCatalog.ResolveGesture("CompareFiles", null));
+        Assert.Equal("Shift+Alt+Right", KeyBindingCatalog.ResolveGesture("ExpandSelection", null));
+        Assert.Equal("Shift+Alt+Left", KeyBindingCatalog.ResolveGesture("ShrinkSelection", null));
         Assert.Null(KeyBindingCatalog.ValidateOverrides(KeyBindingCatalog.VsCodePreset));
     }
 

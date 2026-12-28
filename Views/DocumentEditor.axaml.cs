@@ -62,6 +62,9 @@ public partial class DocumentEditor : UserControl
     private BookmarkStore? _bookmarks;
     private bool _initialized;
     private int _changeVersion;
+    private int _foldingRequestVersion;
+    private int _documentHighlightVersion;
+    private readonly SelectionRangeHistory _selectionRangeHistory = new();
     private DispatcherTimer? _wordHighlightTimer;
     private readonly WordListCache _wordListCache = new();
     private CancellationTokenSource? _lspCompletionCts;
@@ -888,6 +891,9 @@ public partial class DocumentEditor : UserControl
         UninstallMultiCaret();
         UninstallWordHighlight();
         UninstallBookmarks();
+        _selectionRangeHistory.Clear();
+        _foldingRequestVersion++;
+        _documentHighlightVersion++;
         ClearGhostSuggestion();
         _editor.Document = _document.Document;
         if (_editorSecondary != null)
@@ -926,7 +932,9 @@ public partial class DocumentEditor : UserControl
         ApplyPendingCaretRestore();
         UpdateCaretStatus();
         if (!_document.IsLargeFile)
+        {
             _ = OpenLspDocumentAsync();
+        }
     }
 
     private void ApplyReadOnlyState()
@@ -1363,6 +1371,7 @@ public partial class DocumentEditor : UserControl
     {
         _changeVersion++;
         var version = _changeVersion;
+        _selectionRangeHistory.Clear();
         if (_ghostSuggestion is { IsVisible: true } ghost &&
             ghost.ShouldClearOnDocumentChange(_ghostDocumentVersion, version))
             ClearGhostSuggestion(clearStatus: true);
@@ -2182,6 +2191,7 @@ public partial class DocumentEditor : UserControl
 
     private void OnCaretPositionChanged(object? sender, EventArgs e)
     {
+        _selectionRangeHistory.Clear();
         UpdateCaretStatus();
         _occurrences?.OnCaretMoved();
         if (!_pointerPressPending && !_altClickPending)
@@ -2228,9 +2238,65 @@ public partial class DocumentEditor : UserControl
         else
         {
             _wordHighlight.Update(_editor.Document, _editor.CaretOffset);
+            _ = RequestLspDocumentHighlightAsync();
         }
 
         _editor.TextArea.TextView.InvalidateLayer(KnownLayer.Selection);
+    }
+
+    private async Task RequestLspDocumentHighlightAsync()
+    {
+        if (_editor?.Document == null || _wordHighlight == null || _document == null || _lsp == null)
+            return;
+        if (_document.IsLargeFile || string.IsNullOrWhiteSpace(_document.FilePath) || HasMultiEditSession)
+            return;
+
+        var version = ++_documentHighlightVersion;
+        var caretOffset = _editor.CaretOffset;
+        var document = _editor.Document;
+        var documentVersion = document.Version;
+
+        try
+        {
+            var languageId = LanguageHelper.GetLspLanguageId(_document.FilePath);
+            var client = await _lsp.GetClientAsync(languageId, _document.FilePath);
+            if (client == null || !client.SupportsDocumentHighlight)
+                return;
+
+            var uri = ToUri(_document.FilePath);
+            if (uri == null)
+                return;
+
+            var line = document.GetLineByOffset(caretOffset);
+            var highlights = await client.DocumentHighlightAsync(
+                uri,
+                line.LineNumber - 1,
+                caretOffset - line.Offset);
+
+            if (version != _documentHighlightVersion)
+                return;
+            if (_editor?.Document != document || _wordHighlight == null)
+                return;
+            if (_editor.CaretOffset != caretOffset)
+                return;
+            if (document.Version != null &&
+                documentVersion != null &&
+                document.Version.CompareAge(documentVersion) != 0)
+                return;
+            if (highlights.Count == 0)
+                return;
+
+            var spans = LspRangeMapper.MapHighlights(document, highlights, WordHighlightRenderer.MaxMatches);
+            if (spans.Count == 0)
+                return;
+
+            _wordHighlight.SetSegments(spans);
+            _editor.TextArea.TextView.InvalidateLayer(KnownLayer.Selection);
+        }
+        catch
+        {
+            // Keep the local word scan.
+        }
     }
 
     private void UpdateCaretStatus()
@@ -3387,6 +3453,161 @@ public partial class DocumentEditor : UserControl
                 // ignore
             }
         }
+
+        _ = RequestLspFoldingAsync();
+    }
+
+    private async Task RequestLspFoldingAsync()
+    {
+        if (_editor?.Document == null || _document == null || _lsp == null)
+            return;
+        if (_document.IsLargeFile || string.IsNullOrWhiteSpace(_document.FilePath))
+            return;
+
+        var version = ++_foldingRequestVersion;
+        var document = _editor.Document;
+        var manager = _foldingManager;
+
+        try
+        {
+            var languageId = LanguageHelper.GetLspLanguageId(_document.FilePath);
+            var client = await _lsp.GetClientAsync(languageId, _document.FilePath);
+            if (client == null || !client.SupportsFoldingRange)
+                return;
+
+            var uri = ToUri(_document.FilePath);
+            if (uri == null)
+                return;
+
+            var ranges = await client.FoldingRangeAsync(uri);
+            if (version != _foldingRequestVersion)
+                return;
+            if (_editor?.Document != document || manager == null)
+                return;
+            if (!ReferenceEquals(_foldingManager, manager) || !ReferenceEquals(_foldingDocument, document))
+                return;
+            if (ranges.Count == 0)
+                return;
+
+            var mapped = LspRangeMapper.MapFoldingRanges(document, ranges);
+            if (mapped.Count == 0)
+                return;
+
+            var foldings = new List<NewFolding>(mapped.Count);
+            foreach (var span in mapped)
+                foldings.Add(new NewFolding(span.Start, span.End));
+
+            manager.UpdateFoldings(foldings, -1);
+        }
+        catch
+        {
+            // Keep brace foldings when the language server fails.
+        }
+    }
+
+    public void ExpandSelection() => _ = ExpandSelectionAsync();
+
+    public void ShrinkSelection()
+    {
+        if (_editor?.Document == null)
+            return;
+
+        if (!_selectionRangeHistory.TryPop(out var start, out var end))
+            return;
+
+        ApplySelectionRange(start, end);
+        _editor.Focus();
+    }
+
+    private async Task ExpandSelectionAsync()
+    {
+        if (_editor?.Document == null || _document == null)
+            return;
+        if (_document.IsLargeFile)
+            return;
+
+        var document = _editor.Document;
+        var selectionStart = _editor.SelectionStart;
+        var selectionEnd = _editor.SelectionStart + _editor.SelectionLength;
+        var caretOffset = _editor.CaretOffset;
+
+        IReadOnlyList<(int Start, int End)> candidates = [];
+        if (_lsp != null && !string.IsNullOrWhiteSpace(_document.FilePath))
+        {
+            try
+            {
+                var languageId = LanguageHelper.GetLspLanguageId(_document.FilePath);
+                var client = await _lsp.GetClientAsync(languageId, _document.FilePath);
+                var uri = ToUri(_document.FilePath);
+                if (client != null && client.SupportsSelectionRange && uri != null)
+                {
+                    var line = document.GetLineByOffset(caretOffset);
+                    var ranges = await client.SelectionRangeAsync(
+                        uri,
+                        line.LineNumber - 1,
+                        caretOffset - line.Offset);
+                    candidates = MapSelectionRanges(document, ranges);
+                }
+            }
+            catch
+            {
+                candidates = [];
+            }
+        }
+
+        if (_editor?.Document != document)
+            return;
+
+        var nextStart = selectionStart;
+        var nextEnd = selectionEnd;
+        var expanded = candidates.Count > 0 &&
+            SelectionRangeNavigator.TryExpand(selectionStart, selectionEnd, candidates, out nextStart, out nextEnd);
+        if (!expanded)
+        {
+            candidates = SelectionRangeNavigator.LocalCandidates(document, caretOffset);
+            if (!SelectionRangeNavigator.TryExpand(selectionStart, selectionEnd, candidates, out nextStart, out nextEnd))
+                return;
+        }
+
+        _selectionRangeHistory.Remember(selectionStart, selectionEnd);
+        ApplySelectionRange(nextStart, nextEnd);
+        _editor.Focus();
+    }
+
+    private static IReadOnlyList<(int Start, int End)> MapSelectionRanges(
+        TextDocument document,
+        IReadOnlyList<LspTextRange> ranges)
+    {
+        var mapped = new List<(int Start, int End)>();
+        foreach (var range in ranges)
+        {
+            if (LspRangeMapper.TryMapTextRange(document, range, out var start, out var end) && end >= start)
+                mapped.Add((start, end));
+        }
+
+        return mapped;
+    }
+
+    private void ApplySelectionRange(int start, int end)
+    {
+        if (_editor?.Document == null)
+            return;
+
+        start = Math.Clamp(start, 0, _editor.Document.TextLength);
+        end = Math.Clamp(end, 0, _editor.Document.TextLength);
+        if (end < start)
+            (start, end) = (end, start);
+
+        _selectionRangeHistory.BeginApply();
+        try
+        {
+            _editor.Select(start, end - start);
+            _editor.CaretOffset = end;
+        }
+        finally
+        {
+            _selectionRangeHistory.EndApply();
+        }
     }
 
     private async Task OpenLspDocumentAsync()
@@ -3405,6 +3626,7 @@ public partial class DocumentEditor : UserControl
             return;
 
         await client.DidOpenAsync(uri, languageId, _document.Text, _document.LspVersion);
+        ScheduleFoldingUpdate();
     }
 
     private async Task FlushLspChangeAsync()

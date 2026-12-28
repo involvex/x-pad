@@ -127,6 +127,30 @@ public static class LspCapabilities
                resolveValue.TryGetValue(out bool resolveEnabled) &&
                resolveEnabled;
     }
+
+    /// <summary>True when <c>foldingRangeProvider</c> is true or an options object.</summary>
+    public static bool SupportsFoldingRange(JsonNode? initializeResult) =>
+        SupportsProvider(initializeResult, "foldingRangeProvider");
+
+    /// <summary>True when <c>documentHighlightProvider</c> is true or an options object.</summary>
+    public static bool SupportsDocumentHighlight(JsonNode? initializeResult) =>
+        SupportsProvider(initializeResult, "documentHighlightProvider");
+
+    /// <summary>True when <c>selectionRangeProvider</c> is true or an options object.</summary>
+    public static bool SupportsSelectionRange(JsonNode? initializeResult) =>
+        SupportsProvider(initializeResult, "selectionRangeProvider");
+
+    private static bool SupportsProvider(JsonNode? initializeResult, string capability)
+    {
+        var provider = initializeResult?["capabilities"]?[capability];
+        if (provider is null)
+            return false;
+
+        if (provider is JsonValue value && value.TryGetValue(out bool enabled))
+            return enabled;
+
+        return provider is JsonObject;
+    }
 }
 
 /// <summary>One incremental <c>textDocument/didChange</c> content change (LSP positions are 0-based).</summary>
