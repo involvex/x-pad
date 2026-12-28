@@ -55,4 +55,15 @@ public class WordHighlightRendererTests
         renderer.Update(doc, 1);
         Assert.Equal(2, renderer.ScanCount);
     }
+
+    [Fact]
+    public void SetSegments_replaces_matches_and_caps()
+    {
+        var renderer = new WordHighlightRenderer();
+        var segments = Enumerable.Range(0, WordHighlightRenderer.MaxMatches + 5)
+            .Select(i => (i, 1))
+            .ToList();
+        renderer.SetSegments(segments);
+        Assert.Equal(WordHighlightRenderer.MaxMatches, renderer.MatchCount);
+    }
 }

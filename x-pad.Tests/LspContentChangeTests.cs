@@ -115,4 +115,19 @@ public class LspContentChangeTests
         Assert.True(LspCapabilities.SupportsCompletionResolve(JsonNode.Parse(
             """{"capabilities":{"completionProvider":{"resolveProvider":true,"triggerCharacters":["."]}}}""")));
     }
+
+    [Fact]
+    public void SupportsFoldingHighlightAndSelectionRange_read_boolean_and_options()
+    {
+        Assert.False(LspCapabilities.SupportsFoldingRange(null));
+        Assert.False(LspCapabilities.SupportsDocumentHighlight(JsonNode.Parse("""{"capabilities":{}}""")));
+        Assert.False(LspCapabilities.SupportsSelectionRange(JsonNode.Parse(
+            """{"capabilities":{"selectionRangeProvider":false}}""")));
+        Assert.True(LspCapabilities.SupportsFoldingRange(JsonNode.Parse(
+            """{"capabilities":{"foldingRangeProvider":true}}""")));
+        Assert.True(LspCapabilities.SupportsDocumentHighlight(JsonNode.Parse(
+            """{"capabilities":{"documentHighlightProvider":{"workDoneProgress":true}}}""")));
+        Assert.True(LspCapabilities.SupportsSelectionRange(JsonNode.Parse(
+            """{"capabilities":{"selectionRangeProvider":true}}""")));
+    }
 }

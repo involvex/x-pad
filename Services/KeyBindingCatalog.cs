@@ -73,6 +73,8 @@ public static class KeyBindingCatalog
         new("AddCaretBelow", "Add caret below", "Ctrl+Alt+Down", "AddCaretBelowCommand"),
         new("ColumnInsertCarets", "Column insert carets", "Shift+Alt+Insert", "ColumnInsertCaretsCommand"),
         new("SelectCurrentLine", "Select current line", "Ctrl+L", "SelectCurrentLineCommand"),
+        new("ExpandSelection", "Expand selection", "Shift+Alt+Right", "ExpandSelectionCommand"),
+        new("ShrinkSelection", "Shrink selection", "Shift+Alt+Left", "ShrinkSelectionCommand"),
         new("TriggerCompletions", "Trigger completions", "Ctrl+Space", "TriggerCompletionsCommand"),
         new("TriggerAiCompletion", "Trigger AI completion", "Ctrl+Alt+Space", "TriggerAiCompletionCommand"),
         new("ToggleLineComment", "Toggle line comment", "Ctrl+OemQuestion", "ToggleLineCommentCommand", "Ctrl+Divide"),

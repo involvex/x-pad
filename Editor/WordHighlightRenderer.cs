@@ -35,6 +35,33 @@ public sealed class WordHighlightRenderer : IBackgroundRenderer
         _cachedWord = null;
     }
 
+    /// <summary>
+    /// Replace highlights with explicit document spans (LSP documentHighlight).
+    /// Caps at <see cref="MaxMatches"/>.
+    /// </summary>
+    public void SetSegments(IReadOnlyList<(int Start, int Length)> segments)
+    {
+        _segments.Clear();
+        _cachedDocumentVersion = null;
+        _cachedWord = null;
+        if (segments == null)
+            return;
+
+        foreach (var segment in segments)
+        {
+            if (_segments.Count >= MaxMatches)
+                break;
+            if (segment.Length <= 0 || segment.Start < 0)
+                continue;
+
+            _segments.Add(new TextSegment
+            {
+                StartOffset = segment.Start,
+                Length = segment.Length
+            });
+        }
+    }
+
     public void Update(TextDocument? document, int caretOffset)
     {
         if (document == null || document.TextLength == 0)

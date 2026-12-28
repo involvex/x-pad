@@ -38,6 +38,9 @@ public sealed class LspClient : IAsyncDisposable
     private bool _supportsWorkspaceSymbolResolve;
     private bool _supportsDocumentFormatting;
     private bool _supportsCompletionResolve;
+    private bool _supportsFoldingRange;
+    private bool _supportsDocumentHighlight;
+    private bool _supportsSelectionRange;
     private readonly string _rootUri;
     private int _applyEditInFlight;
     private TaskCompletionSource _applyEditsIdle = NewIdleTcs();
@@ -65,6 +68,15 @@ public sealed class LspClient : IAsyncDisposable
 
     /// <summary>True when the server advertised <c>completionProvider.resolveProvider</c>.</summary>
     public bool SupportsCompletionResolve => _supportsCompletionResolve;
+
+    /// <summary>True when the server advertised <c>foldingRangeProvider</c>.</summary>
+    public bool SupportsFoldingRange => _supportsFoldingRange;
+
+    /// <summary>True when the server advertised <c>documentHighlightProvider</c>.</summary>
+    public bool SupportsDocumentHighlight => _supportsDocumentHighlight;
+
+    /// <summary>True when the server advertised <c>selectionRangeProvider</c>.</summary>
+    public bool SupportsSelectionRange => _supportsSelectionRange;
 
     public event Action<string, IReadOnlyList<LspDiagnostic>>? DiagnosticsReceived;
 
@@ -200,7 +212,13 @@ public sealed class LspClient : IAsyncDisposable
                             ["properties"] = new JsonArray { "edit" }
                         }
                     },
-                    ["formatting"] = new JsonObject()
+                    ["formatting"] = new JsonObject(),
+                    ["foldingRange"] = new JsonObject
+                    {
+                        ["lineFoldingOnly"] = false
+                    },
+                    ["documentHighlight"] = new JsonObject(),
+                    ["selectionRange"] = new JsonObject()
                 },
                 ["workspace"] = new JsonObject
                 {
@@ -234,6 +252,9 @@ public sealed class LspClient : IAsyncDisposable
         _supportsWorkspaceSymbolResolve = LspCapabilities.SupportsWorkspaceSymbolResolve(result);
         _supportsDocumentFormatting = LspCapabilities.SupportsDocumentFormatting(result);
         _supportsCompletionResolve = LspCapabilities.SupportsCompletionResolve(result);
+        _supportsFoldingRange = LspCapabilities.SupportsFoldingRange(result);
+        _supportsDocumentHighlight = LspCapabilities.SupportsDocumentHighlight(result);
+        _supportsSelectionRange = LspCapabilities.SupportsSelectionRange(result);
         await NotifyAsync("initialized", new JsonObject());
         _initialized = true;
     }
@@ -407,6 +428,80 @@ public sealed class LspClient : IAsyncDisposable
         });
 
         return ParseHover(result);
+    }
+
+    /// <summary><c>textDocument/foldingRange</c>. Empty when unsupported or the request fails.</summary>
+    public async Task<IReadOnlyList<LspFoldingRange>> FoldingRangeAsync(string uri)
+    {
+        if (!_initialized || !_supportsFoldingRange)
+            return [];
+
+        try
+        {
+            var result = await RequestAsync("textDocument/foldingRange", new JsonObject
+            {
+                ["textDocument"] = new JsonObject { ["uri"] = uri }
+            });
+            return LspFoldingRangeParser.Parse(result);
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    /// <summary><c>textDocument/documentHighlight</c>. Empty when unsupported or the request fails.</summary>
+    public async Task<IReadOnlyList<LspDocumentHighlight>> DocumentHighlightAsync(
+        string uri,
+        int line,
+        int character)
+    {
+        if (!_initialized || !_supportsDocumentHighlight)
+            return [];
+
+        try
+        {
+            var result = await RequestAsync("textDocument/documentHighlight", new JsonObject
+            {
+                ["textDocument"] = new JsonObject { ["uri"] = uri },
+                ["position"] = new JsonObject { ["line"] = line, ["character"] = character }
+            });
+            return LspDocumentHighlightParser.Parse(result);
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    /// <summary>
+    /// <c>textDocument/selectionRange</c> for one caret. Innermost range first.
+    /// Empty when unsupported or the request fails.
+    /// </summary>
+    public async Task<IReadOnlyList<LspTextRange>> SelectionRangeAsync(
+        string uri,
+        int line,
+        int character)
+    {
+        if (!_initialized || !_supportsSelectionRange)
+            return [];
+
+        try
+        {
+            var result = await RequestAsync("textDocument/selectionRange", new JsonObject
+            {
+                ["textDocument"] = new JsonObject { ["uri"] = uri },
+                ["positions"] = new JsonArray
+                {
+                    new JsonObject { ["line"] = line, ["character"] = character }
+                }
+            });
+            return LspSelectionRangeParser.Parse(result);
+        }
+        catch
+        {
+            return [];
+        }
     }
 
     /// <summary>

@@ -92,11 +92,11 @@ PowerShell scripts live in `scripts/`: `publish-win-x64.ps1`,
 ## Features
 
 - Tabbed editing with dirty close prompts, tab × / middle-click / Ctrl+Tab / move tab / reopen closed (`Ctrl+Shift+T`); File → New Window (`Ctrl+Shift+N`) for a second window with its own tabs
-- AvaloniaEdit: line numbers, TextMate highlighting, SearchPanel, folding (fold/unfold all), zoom, indent guides, font family prefs
+- AvaloniaEdit: line numbers, TextMate highlighting, SearchPanel, folding (fold/unfold all; LSP `foldingRange` when advertised, else brace folds), zoom, indent guides, font family prefs
 - Status-bar language override (TextMate) + encoding / EOL / Tabs↔Spaces cycle; external-change handling on focus, tab switch, and file watcher (Preferences → Saving: auto-reload clean tabs; dirty tabs still prompt)
 - Per-buffer indent: detect tabs vs spaces from leading whitespace; Tab + auto-indent follow the buffer (prefs default for new/empty)
 - Per-tab word wrap (`Alt+Z`); Preferences Word Wrap is the default for new tabs only
-- Bracket match/jump, word highlight, multi-occurrence edit, select line (`Ctrl+L`), auto-indent, line/block comments (follow language override; HTML/XML `<!-- -->`)
+- Bracket match/jump, word highlight (LSP `documentHighlight` when advertised), multi-occurrence edit, select line (`Ctrl+L`), expand/shrink selection (`Shift+Alt+Right` / `Shift+Alt+Left`; LSP `selectionRange` with local word/line/document fallback), auto-indent, line/block comments (follow language override; HTML/XML `<!-- -->`)
 - Optional true multi-cursor prototype (`MultiCursorEnabled`, default off): independent carets, add above/below (`Ctrl+Alt+Up` / `Ctrl+Alt+Down`), Alt+click, column insert (`Shift+Alt+Insert`); occurrence `Ctrl+D` remains the default path
 - Bookmarks (`Ctrl+F2` / `F2` / `Shift+F2`), find next/previous of selection (`Ctrl+F3` / `Ctrl+Shift+F3`), find/replace in selection (`Alt+L`), rectangular selection (Alt+drag)
 - Command palette (`Ctrl+Shift+P`) for actions + recent files
@@ -110,7 +110,7 @@ PowerShell scripts live in `scripts/`: `publish-win-x64.ps1`,
 - Compare with Saved (`Ctrl+Alt+D`) and Compare Files (`Ctrl+Alt+C`): line-level side-by-side / unified diff; files over 8 MB are skipped
 - Open Folder (`Ctrl+Shift+O`) + explorer sidebar (context menu: new file/folder, rename, delete to recycle bin, copy/cut/paste, refresh); View → Explorer opens last workspace or home when none is open; find/replace in folder (`Ctrl+Shift+H`); excludes `.git` / `node_modules` / `bin` / `obj` / `.vs`; LSP `rootUri` follows the workspace folder
 - Optional autosave (prefs: interval seconds; 0 = off)
-- Word completion (`Ctrl+Space`) + optional stdio LSP (completion with docs, `completionItem/resolve`, `textEdit` / snippets / `additionalTextEdits`; hover; signature help on `(`/`,` or `Ctrl+Shift+Space`; diagnostics + squiggles + Problems dock `Ctrl+Shift+M`; F12 definition; Shift+F12 references; Ctrl+T workspace symbols with `workspaceSymbol/resolve` for URI-only hits; Ctrl+Shift+. outline; Ctrl+. code actions with WorkspaceEdit text edits + create/rename/delete files + `workspace/executeCommand`; Ctrl+Shift+R rename symbol; `textDocument/formatting` when `FormatCommand` is blank)
+- Word completion (`Ctrl+Space`) + optional stdio LSP (completion with docs, `completionItem/resolve`, `textEdit` / snippets / `additionalTextEdits`; hover; signature help on `(`/`,` or `Ctrl+Shift+Space`; diagnostics + squiggles + Problems dock `Ctrl+Shift+M`; F12 definition; Shift+F12 references; Ctrl+T workspace symbols with `workspaceSymbol/resolve` for URI-only hits; Ctrl+Shift+. outline; Ctrl+. code actions with WorkspaceEdit text edits + create/rename/delete files + `workspace/executeCommand`; Ctrl+Shift+R rename symbol; `textDocument/formatting` when `FormatCommand` is blank; `foldingRange` / `documentHighlight` / `selectionRange` when advertised)
 - Optional AI ghost-text completions (default `Ctrl+Alt+Space`, Preferences → AI trigger key / Shortcuts; Tab accept) via OpenAI-compatible providers (Kilo Free = `kilo-auto/free` + Gateway API key; Ollama / custom); AI Debug dock (`Ctrl+Shift+D` / Preferences → AI debug mode); off by default
 - Encoding + BOM + CRLF/LF/CR preserved on save; re-decode from kept source bytes (UTF-8 / BOM / UTF-16 LE+BE / Latin-1)
 - Read-only mode (from file attributes + File menu toggle); status-bar `RO` indicator

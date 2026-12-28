@@ -434,6 +434,8 @@ public partial class MainWindowViewModel
             Entry("Edit: Add Caret Below", "Ctrl+Alt+Down", "Edit", () => { AddCaretBelow(); return Task.CompletedTask; }),
             Entry("Edit: Column Insert Carets", "Shift+Alt+Insert", "Edit", () => { ColumnInsertCarets(); return Task.CompletedTask; }),
             Entry("Edit: Select Current Line", "Ctrl+L", "Edit", () => { SelectCurrentLine(); return Task.CompletedTask; }),
+            Entry("Edit: Expand Selection", "Shift+Alt+Right", "Edit", () => { ExpandSelection(); return Task.CompletedTask; }),
+            Entry("Edit: Shrink Selection", "Shift+Alt+Left", "Edit", () => { ShrinkSelection(); return Task.CompletedTask; }),
             Entry("Edit: Trigger Completions", "Ctrl+Space", "Edit", () => { TriggerCompletions(); return Task.CompletedTask; }),
             Entry("Edit: Trigger AI Completion", "Ctrl+Alt+Space", "Edit", () => { TriggerAiCompletion(); return Task.CompletedTask; }),
             Entry("Edit: Jump to Matching Bracket", "Ctrl+M", "Edit", () => { JumpToMatchingBracket(); return Task.CompletedTask; }),
