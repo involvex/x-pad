@@ -246,4 +246,56 @@ public class MultiCaretControllerTests
         Assert.Equal(1, count);
         Assert.Equal(4, carets.Primary.Offset); // line 2, column 1
     }
+
+    [Fact]
+    public void PlaceColumnCarets_caps_at_max_and_clamps_negative_column()
+    {
+        var lines = string.Join("\n", Enumerable.Range(0, MultiCaretController.MaxColumnCarets + 20).Select(_ => "ab"));
+        var doc = new TextDocument(lines);
+        var carets = new MultiCaretController(doc);
+
+        var count = carets.PlaceColumnCarets(startLine: 1, endLine: doc.LineCount, column: -4);
+
+        Assert.Equal(MultiCaretController.MaxColumnCarets, count);
+        Assert.All(carets.Carets, c => Assert.Equal(0, c.Offset - doc.GetLineByOffset(c.Offset).Offset));
+    }
+
+    [Fact]
+    public void PlaceColumnCarets_swaps_reversed_line_range()
+    {
+        var doc = new TextDocument("aa\nbb\ncc");
+        var carets = new MultiCaretController(doc);
+
+        var count = carets.PlaceColumnCarets(startLine: 3, endLine: 1, column: 1);
+
+        Assert.Equal(3, count);
+        Assert.Equal(1, carets.Carets[0].Offset);
+        Assert.Equal(7, carets.Primary.Offset);
+    }
+
+    [Fact]
+    public void SetCaretsFromRanges_restores_clamped_session_carets()
+    {
+        var doc = new TextDocument("abcdef");
+        var carets = new MultiCaretController(doc);
+
+        var count = carets.SetCaretsFromRanges([(1, 2), (4, 99), (-3, 1)]);
+
+        Assert.Equal(3, count);
+        Assert.Contains(carets.Carets, c => c.Start == 1 && c.Length == 2);
+        Assert.Contains(carets.Carets, c => c.Start == 4 && c.End == 6);
+        Assert.Contains(carets.Carets, c => c.Start == 0 && c.Length == 0);
+        Assert.Equal(0, carets.Primary.Start);
+    }
+
+    [Fact]
+    public void TryInsert_returns_false_with_a_single_caret()
+    {
+        var doc = new TextDocument("ab");
+        var carets = new MultiCaretController(doc);
+        carets.SetPrimary(1, 1);
+
+        Assert.False(carets.TryInsert("x"));
+        Assert.Equal("ab", doc.Text);
+    }
 }

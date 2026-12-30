@@ -108,6 +108,17 @@ public class CustomThemeStoreTests
         Assert.False(builtin.IsCustom);
     }
 
+    [Fact]
+    public void TryLoad_returns_imported_theme()
+    {
+        using var tmp = new TempThemes();
+        var id = tmp.Store.Import(tmp.WriteSource("load-me.json", MiniJson));
+        var loaded = tmp.Store.TryLoad(id);
+        Assert.NotNull(loaded);
+        Assert.Equal("Store Theme", loaded!.Name);
+        Assert.Equal("#111111", loaded.BackgroundHex);
+    }
+
     private sealed class TempThemes : IDisposable
     {
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "xpad-themes-" + Guid.NewGuid().ToString("N"));

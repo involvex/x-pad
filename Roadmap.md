@@ -3,7 +3,6 @@
 ## Now
 
 ## Later
-- [ ] FEAT-018 remaining test gaps (PdfExportService, PrintService, EditorThemeService, LspManager)
 - [ ] FEAT-004 Named sessions + multi-root workspace roots
 - [ ] FEAT-023 (partial) multi-root workspace folder support
 - [ ] FEAT-017 English/German localization
@@ -28,6 +27,7 @@
 - [x] FEAT-008 LSP signature help (`textDocument/signatureHelp`; `(`/`,` + Ctrl+Shift+Space)
 - [x] FEAT-016 Portable mode (`XPad-data` beside exe; MSIX stays on AppData; no auto-migrate)
 - [x] FEAT-018 tests for FileTreeViewModel + DockLayoutService/Sanitizer (+ AppPaths)
+- [x] FEAT-018 remaining test gaps (PdfExportService, PrintService, EditorThemeService, LspManager)
 - [x] FEAT-011 Find/replace in selection (`Alt+L`; multi-line selection auto-enables; presets still Later)
 - [x] FEAT-007 MainWindowViewModel decomposition into File/Search/Lsp/Edit/View/Session partials (no behavior change)
 - [x] FEAT-003 Explorer write ops: new file/folder, rename, delete-to-recycle-bin, copy/move, context menu
