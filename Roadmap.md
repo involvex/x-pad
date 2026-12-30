@@ -23,7 +23,7 @@
 - [x] FEAT-009 LSP foldingRange, documentHighlight, selectionRange (Fold All uses server ranges when advertised; occurrence highlight prefers documentHighlight; expand/shrink selection `Shift+Alt+Right` / `Shift+Alt+Left`)
 - [x] FEAT-005 LSP completion depth (`completionItem/resolve`, docs popup, `textEdit` / bounded snippets / `additionalTextEdits`)
 - [x] FEAT-002 Diff engine + Compare view (Compare with Saved / Compare Files; side-by-side + unified; `Ctrl+Alt+D` / `Ctrl+Alt+C`)
-- [x] FEAT-001 True multi-cursor prototype (`MultiCursorEnabled` default off; independent carets, column insert, occurrence Ctrl+D remains default)
+- [x] FEAT-001 True multi-cursor (`MultiCursorEnabled` default on; Preferences opt-out; large files skip; independent carets, column insert)
 - [x] FEAT-006 Problems/Diagnostics dock (aggregate publishDiagnostics; click-to-navigate; Ctrl+Shift+M)
 - [x] FEAT-008 LSP signature help (`textDocument/signatureHelp`; `(`/`,` + Ctrl+Shift+Space)
 - [x] FEAT-016 Portable mode (`XPad-data` beside exe; MSIX stays on AppData; no auto-migrate)
