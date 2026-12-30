@@ -13,10 +13,11 @@ public sealed class AppSettings
     public bool WordCompletion { get; set; } = true;
     public bool AutoCloseBrackets { get; set; } = true;
     /// <summary>
-    /// When true, enable independent multi-caret editing (prototype). When false,
+    /// When true, enable independent multi-caret editing. When false,
     /// <c>Ctrl+D</c> / <c>Ctrl+Shift+L</c> keep occurrence-only multi-edit.
+    /// Default on; Preferences → Editor can turn it off. Large files still skip it.
     /// </summary>
-    public bool MultiCursorEnabled { get; set; }
+    public bool MultiCursorEnabled { get; set; } = true;
     public bool AutoIndent { get; set; } = true;
     public bool IndentGuides { get; set; } = true;
     public bool ShowWhitespace { get; set; }

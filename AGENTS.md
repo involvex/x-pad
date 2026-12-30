@@ -97,7 +97,7 @@ PowerShell scripts live in `scripts/`: `publish-win-x64.ps1`,
 - Per-buffer indent: detect tabs vs spaces from leading whitespace; Tab + auto-indent follow the buffer (prefs default for new/empty)
 - Per-tab word wrap (`Alt+Z`); Preferences Word Wrap is the default for new tabs only
 - Bracket match/jump, word highlight (LSP `documentHighlight` when advertised), multi-occurrence edit, select line (`Ctrl+L`), expand/shrink selection (`Shift+Alt+Right` / `Shift+Alt+Left`; LSP `selectionRange` with local word/line/document fallback), auto-indent, line/block comments (follow language override; HTML/XML `<!-- -->`)
-- Optional true multi-cursor prototype (`MultiCursorEnabled`, default off): independent carets, add above/below (`Ctrl+Alt+Up` / `Ctrl+Alt+Down`), Alt+click, column insert (`Shift+Alt+Insert`); occurrence `Ctrl+D` remains the default path
+- True multi-cursor (`MultiCursorEnabled`, default on): independent carets, add above/below (`Ctrl+Alt+Up` / `Ctrl+Alt+Down`), Alt+click, column insert (`Shift+Alt+Insert`); Preferences can disable it so occurrence `Ctrl+D` is the path; large files skip multi-cursor
 - Bookmarks (`Ctrl+F2` / `F2` / `Shift+F2`), find next/previous of selection (`Ctrl+F3` / `Ctrl+Shift+F3`), find/replace in selection (`Alt+L`), rectangular selection (Alt+drag)
 - Command palette (`Ctrl+Shift+P`) for actions + recent files
 - Quick Open (`Ctrl+P`) for open tabs + recent files; Preferences Shortcuts include a VS Code preset
