@@ -10,6 +10,14 @@
 
 
 
+
+## 0.5.21 - 2026-12-30
+
+- chore: mark FEAT-013 done on the roadmap
+- feat(theme): import TextMate and VS Code JSON themes
+- feat(lsp): add foldingRange, documentHighlight, and selectionRange
+- feat(lsp): deepen completions with resolve, docs, and snippets
+- feat(editor): add compare with saved and compare files
 ## 0.5.20 - 2026-12-22
 
 - fix(editor): preserve multi-caret sessions and limit column insert
