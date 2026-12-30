@@ -46,7 +46,58 @@ public static class TextMateThemeLoader
             throw new InvalidDataException("Theme file is larger than 2 MB.");
 
         var text = File.ReadAllText(full);
-        return LoadText(text, Path.GetFileNameWithoutExtension(full));
+        var fallbackName = Path.GetFileNameWithoutExtension(full);
+        if (TextMateThemeJson.LooksLikeJsonObject(text))
+        {
+            try
+            {
+                return LoadText(TextMateThemeJson.FlattenFile(full), fallbackName);
+            }
+            catch (InvalidDataException)
+            {
+                // Fall back to the original file when include/semantic rewriting fails.
+            }
+            catch (Exception)
+            {
+                // Keep the editor usable if include IO or JSON rewrite fails.
+            }
+        }
+
+        return LoadText(text, fallbackName);
+    }
+
+    /// <summary>
+    /// JSON written into the imported-theme library. Flattens <c>include</c> files when possible
+    /// so later loads do not depend on the original source directory.
+    /// </summary>
+    public static string ReadLibraryJson(string path)
+    {
+        var full = Path.GetFullPath(path);
+        var text = File.ReadAllText(full);
+        if (!TextMateThemeJson.LooksLikeJsonObject(text))
+            return ConvertThemeTextToJson(text);
+
+        try
+        {
+            return TextMateThemeJson.FlattenFile(full);
+        }
+        catch
+        {
+            try
+            {
+                return TextMateThemeJson.PrepareJson(text);
+            }
+            catch
+            {
+                return text;
+            }
+        }
+    }
+
+    internal static string ConvertThemeTextToJson(string text)
+    {
+        var trimmed = text.TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
+        return LooksLikeXml(trimmed) ? ConvertPlistXmlToJson(trimmed) : trimmed;
     }
 
     public static LoadedTheme LoadText(string text, string fallbackName)
@@ -61,7 +112,7 @@ public static class TextMateThemeLoader
         IRawTheme raw;
         try
         {
-            var json = LooksLikeXml(trimmed) ? ConvertPlistXmlToJson(trimmed) : trimmed;
+            var json = LooksLikeXml(trimmed) ? ConvertPlistXmlToJson(trimmed) : PrepareJsonOrOriginal(trimmed);
             using var reader = new StreamReader(new MemoryStream(Encoding.UTF8.GetBytes(json)));
             raw = ThemeReader.ReadThemeSync(reader);
         }
@@ -100,6 +151,21 @@ public static class TextMateThemeLoader
     }
 
     public static bool RelativeIsDark(string backgroundHex) => RelativeLuminance(backgroundHex) < 0.5;
+
+    private static string PrepareJsonOrOriginal(string json)
+    {
+        if (!TextMateThemeJson.LooksLikeJsonObject(json))
+            return json;
+
+        try
+        {
+            return TextMateThemeJson.PrepareJson(json);
+        }
+        catch
+        {
+            return json;
+        }
+    }
 
     private static bool LooksLikeXml(string text) =>
         text.StartsWith('<');

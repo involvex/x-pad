@@ -89,6 +89,13 @@ public sealed class CustomThemeStore
             baseId = "theme";
 
         var id = AllocateId(baseId);
+        if (string.Equals(ext, ".json", StringComparison.OrdinalIgnoreCase))
+        {
+            var destJson = Path.Combine(DirectoryPath, id + ".json");
+            File.WriteAllText(destJson, TextMateThemeLoader.ReadLibraryJson(sourcePath));
+            return id;
+        }
+
         var dest = Path.Combine(DirectoryPath, id + ext.ToLowerInvariant());
         File.Copy(sourcePath, dest, overwrite: false);
         return id;
