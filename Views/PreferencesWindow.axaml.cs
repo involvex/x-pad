@@ -1,8 +1,10 @@
 using System;
+using System.IO;
 using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Platform.Storage;
 using x_pad.Models;
 using x_pad.ViewModels;
 
@@ -68,4 +70,35 @@ public partial class PreferencesWindow : Window
     }
 
     private void OnCancel(object? sender, RoutedEventArgs e) => Close(false);
+
+    private async void OnImportTheme(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not PreferencesViewModel vm)
+            return;
+
+        var files = await StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Import TextMate Theme",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("TextMate / VS Code themes")
+                {
+                    Patterns = ["*.tmTheme", "*.json"]
+                }
+            ]
+        });
+
+        if (files.Count == 0)
+            return;
+
+        try
+        {
+            vm.ImportThemeFromPath(files[0].Path.LocalPath);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            vm.ReportThemeImportError(ex.Message);
+        }
+    }
 }

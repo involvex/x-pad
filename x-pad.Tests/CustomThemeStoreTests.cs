@@ -1,0 +1,135 @@
+using x_pad.Services;
+
+namespace x_pad.Tests;
+
+public class CustomThemeStoreTests
+{
+    private const string MiniJson = """
+        {
+          "name": "Store Theme",
+          "colors": { "editor.background": "#111111", "editor.foreground": "#eeeeee" },
+          "tokenColors": [
+            { "scope": "comment", "settings": { "foreground": "#888888" } }
+          ]
+        }
+        """;
+
+    [Fact]
+    public void Import_copies_file_and_lists_display_name()
+    {
+        using var tmp = new TempThemes();
+        var source = tmp.WriteSource("cool-theme.json", MiniJson);
+        var id = tmp.Store.Import(source);
+
+        Assert.Equal("cool-theme", id);
+        Assert.True(File.Exists(tmp.Store.Resolve(id)));
+        var listed = tmp.Store.List();
+        Assert.Single(listed);
+        Assert.Equal("cool-theme", listed[0].Id);
+        Assert.Equal("Store Theme", listed[0].Name);
+    }
+
+    [Fact]
+    public void Import_collision_appends_numeric_suffix()
+    {
+        using var tmp = new TempThemes();
+        var first = tmp.WriteSource("dup.json", MiniJson);
+        var secondDir = Path.Combine(tmp.Root, "other");
+        Directory.CreateDirectory(secondDir);
+        var second = Path.Combine(secondDir, "dup.json");
+        File.WriteAllText(second, MiniJson);
+
+        Assert.Equal("dup", tmp.Store.Import(first));
+        Assert.Equal("dup-2", tmp.Store.Import(second));
+        Assert.Equal(2, tmp.Store.List().Count);
+    }
+
+    [Fact]
+    public void SanitizeId_rejects_traversal_and_separators()
+    {
+        Assert.Equal("evil", CustomThemeStore.SanitizeId("../evil"));
+        Assert.Equal("theme", CustomThemeStore.SanitizeId("theme.json"));
+        Assert.Equal("", CustomThemeStore.SanitizeId(".."));
+        Assert.False(CustomThemeStore.IsSafeId("../x"));
+        Assert.False(CustomThemeStore.IsSafeId("a/b"));
+        Assert.False(CustomThemeStore.IsSafeId(".."));
+        Assert.True(CustomThemeStore.IsSafeId("dracula"));
+    }
+
+    [Fact]
+    public void Delete_and_missing_resolve()
+    {
+        using var tmp = new TempThemes();
+        var source = tmp.WriteSource("gone.json", MiniJson);
+        var id = tmp.Store.Import(source);
+        tmp.Store.Delete(id);
+        Assert.Null(tmp.Store.Resolve(id));
+        Assert.Empty(tmp.Store.List());
+        Assert.Null(tmp.Store.Resolve("missing"));
+        Assert.Null(tmp.Store.TryLoad("missing"));
+    }
+
+    [Fact]
+    public void List_skips_corrupt_files()
+    {
+        using var tmp = new TempThemes();
+        tmp.Store.Import(tmp.WriteSource("good.json", MiniJson));
+        File.WriteAllText(Path.Combine(tmp.Store.DirectoryPath, "bad.json"), "{ nope");
+        var listed = tmp.Store.List();
+        Assert.Single(listed);
+        Assert.Equal("good", listed[0].Id);
+    }
+
+    [Fact]
+    public void Resolver_custom_missing_or_corrupt_falls_back_to_dark()
+    {
+        using var tmp = new TempThemes();
+        var missing = EditorThemeResolver.Resolve("Custom:nope", tmp.Store);
+        Assert.True(missing.FellBackToDark);
+        Assert.Equal("Dark", missing.SettingValue);
+        Assert.False(missing.IsCustom);
+
+        File.WriteAllText(Path.Combine(tmp.Store.DirectoryPath, "broken.json"), "{");
+        Directory.CreateDirectory(tmp.Store.DirectoryPath);
+        File.WriteAllText(Path.Combine(tmp.Store.DirectoryPath, "broken.json"), "{");
+        var corrupt = EditorThemeResolver.Resolve("Custom:broken", tmp.Store);
+        Assert.True(corrupt.FellBackToDark);
+        Assert.Equal("Dark", corrupt.SettingValue);
+
+        var id = tmp.Store.Import(tmp.WriteSource("ok.json", MiniJson));
+        var ok = EditorThemeResolver.Resolve("Custom:" + id, tmp.Store);
+        Assert.True(ok.IsCustom);
+        Assert.False(ok.FellBackToDark);
+        Assert.Equal("Custom:ok", ok.SettingValue);
+        Assert.Equal("Store Theme", ok.CustomTheme!.Name);
+
+        var builtin = EditorThemeResolver.Resolve("github", tmp.Store);
+        Assert.Equal("Github", builtin.SettingValue);
+        Assert.False(builtin.IsCustom);
+    }
+
+    private sealed class TempThemes : IDisposable
+    {
+        public string Root { get; } = Path.Combine(Path.GetTempPath(), "xpad-themes-" + Guid.NewGuid().ToString("N"));
+        public CustomThemeStore Store { get; }
+
+        public TempThemes()
+        {
+            Directory.CreateDirectory(Root);
+            Store = new CustomThemeStore(Path.Combine(Root, "themes"));
+            Directory.CreateDirectory(Store.DirectoryPath);
+        }
+
+        public string WriteSource(string name, string contents)
+        {
+            var path = Path.Combine(Root, name);
+            File.WriteAllText(path, contents);
+            return path;
+        }
+
+        public void Dispose()
+        {
+            try { Directory.Delete(Root, recursive: true); } catch { /* best-effort */ }
+        }
+    }
+}

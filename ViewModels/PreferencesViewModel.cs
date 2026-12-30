@@ -30,8 +30,11 @@ public partial class PreferencesViewModel : ViewModelBase
         "Segoe UI, sans-serif"
     ];
 
-    public static readonly string[] ThemeChoices =
-        ["Dark", "Light", "System", "Monokai", "Hacker", "Amoled", "Github"];
+    public static readonly string[] ThemeChoices = ThemeIds.BuiltInThemes;
+
+    private readonly CustomThemeStore _themeStore;
+
+    public ObservableCollection<CustomThemeMenuItem> ImportedThemes { get; } = [];
 
     public ObservableCollection<PreferencesPage> Pages { get; } =
     [
@@ -115,6 +118,12 @@ public partial class PreferencesViewModel : ViewModelBase
     private string theme = "Dark";
 
     [ObservableProperty]
+    private CustomThemeMenuItem? selectedImportedTheme;
+
+    [ObservableProperty]
+    private string themeImportStatus = "";
+
+    [ObservableProperty]
     private string formatCommand = "";
 
     [ObservableProperty]
@@ -150,12 +159,27 @@ public partial class PreferencesViewModel : ViewModelBase
     [ObservableProperty]
     private string currentVersion = "0.0.0";
 
-    public PreferencesViewModel(AppSettings settings, Func<Task>? checkUpdates = null)
+    public PreferencesViewModel(AppSettings settings, Func<Task>? checkUpdates = null, CustomThemeStore? themeStore = null)
     {
         _checkUpdates = checkUpdates;
+        _themeStore = themeStore ?? EditorThemeService.Store;
         SelectedPage = Pages[0];
         LoadFrom(settings);
         CurrentVersion = typeof(App).Assembly.GetName().Version?.ToString(3) ?? "0.0.0";
+    }
+
+    public string? BuiltinThemeSelection
+    {
+        get => ThemeIds.IsBuiltIn(Theme) ? CanonicalBuiltIn(Theme) : null;
+        set
+        {
+            if (string.IsNullOrWhiteSpace(value) || !ThemeIds.IsBuiltIn(value))
+                return;
+            Theme = CanonicalBuiltIn(value);
+            SelectedImportedTheme = null;
+            RefreshImportedThemeSelection();
+            OnPropertyChanged();
+        }
     }
 
     public bool IsEditorPage => SelectedPage?.Id == "editor";
@@ -202,7 +226,10 @@ public partial class PreferencesViewModel : ViewModelBase
         AutoReloadExternalChanges = settings.AutoReloadExternalChanges;
         AutosaveIntervalSeconds = settings.AutosaveIntervalSeconds;
         MinimizeToTray = settings.MinimizeToTray;
-        Theme = ThemeChoices.Contains(settings.Theme) ? settings.Theme : "Dark";
+        var resolved = EditorThemeResolver.Resolve(settings.Theme, _themeStore);
+        Theme = resolved.FellBackToDark ? ThemeIds.DefaultTheme : resolved.SettingValue;
+        RefreshImportedThemes();
+        OnPropertyChanged(nameof(BuiltinThemeSelection));
         FormatCommand = settings.FormatCommand;
         FormatOnSave = settings.FormatOnSave;
         FormatExtensions = settings.FormatExtensions;
@@ -238,7 +265,9 @@ public partial class PreferencesViewModel : ViewModelBase
             AutoReloadExternalChanges = AutoReloadExternalChanges,
             AutosaveIntervalSeconds = AutosaveIntervalSeconds,
             MinimizeToTray = MinimizeToTray,
-            Theme = Theme,
+            Theme = EditorThemeResolver.Resolve(Theme, _themeStore) is { FellBackToDark: true }
+                ? ThemeIds.DefaultTheme
+                : Theme,
             FormatCommand = FormatCommand.Trim(),
             FormatOnSave = FormatOnSave,
             FormatExtensions = FormatExtensions.Trim(),
@@ -259,6 +288,99 @@ public partial class PreferencesViewModel : ViewModelBase
             WorkspaceExcludeNames = [.. original.WorkspaceExcludeNames],
             KeyBindings = BuildKeyBindingOverrides()
         };
+    }
+
+    public string ImportThemeFromPath(string path)
+    {
+        var id = _themeStore.Import(path);
+        RefreshImportedThemes();
+        Theme = ThemeIds.ToCustomSetting(id);
+        ThemeImportStatus = "Imported " + (ImportedThemes.FirstOrDefault(t => t.Id == id)?.Name ?? id);
+        OnPropertyChanged(nameof(BuiltinThemeSelection));
+        return id;
+    }
+
+    public void ReportThemeImportError(string message) =>
+        ThemeImportStatus = "Theme import failed: " + message;
+
+    [RelayCommand]
+    private void DeleteImportedTheme()
+    {
+        var selected = SelectedImportedTheme;
+        if (selected == null)
+            return;
+
+        _themeStore.Delete(selected.Id);
+        if (ThemeIds.TryGetCustomId(Theme, out var active) &&
+            string.Equals(active, selected.Id, StringComparison.OrdinalIgnoreCase))
+        {
+            Theme = ThemeIds.DefaultTheme;
+            OnPropertyChanged(nameof(BuiltinThemeSelection));
+        }
+
+        SelectedImportedTheme = null;
+        RefreshImportedThemes();
+        ThemeImportStatus = "Deleted imported theme";
+    }
+
+    partial void OnSelectedImportedThemeChanged(CustomThemeMenuItem? value)
+    {
+        if (value == null)
+            return;
+        Theme = ThemeIds.ToCustomSetting(value.Id);
+        OnPropertyChanged(nameof(BuiltinThemeSelection));
+        RefreshImportedThemeSelection();
+    }
+
+    partial void OnThemeChanged(string value)
+    {
+        OnPropertyChanged(nameof(BuiltinThemeSelection));
+        RefreshImportedThemeSelection();
+    }
+
+    private void RefreshImportedThemes()
+    {
+        ImportedThemes.Clear();
+        foreach (var info in _themeStore.List())
+        {
+            ImportedThemes.Add(new CustomThemeMenuItem
+            {
+                Id = info.Id,
+                Name = info.Name
+            });
+        }
+
+        RefreshImportedThemeSelection();
+    }
+
+    private void RefreshImportedThemeSelection()
+    {
+        foreach (var item in ImportedThemes)
+            item.IsActive = ThemeIds.TryGetCustomId(Theme, out var id) &&
+                            string.Equals(item.Id, id, StringComparison.OrdinalIgnoreCase);
+
+        if (ThemeIds.TryGetCustomId(Theme, out var selectedId))
+        {
+            var match = ImportedThemes.FirstOrDefault(t =>
+                string.Equals(t.Id, selectedId, StringComparison.OrdinalIgnoreCase));
+            if (!ReferenceEquals(SelectedImportedTheme, match))
+                SelectedImportedTheme = match;
+        }
+        else if (SelectedImportedTheme != null)
+        {
+            SelectedImportedTheme = null;
+        }
+    }
+
+    private static string CanonicalBuiltIn(string theme)
+    {
+        foreach (var name in ThemeIds.BuiltInThemes)
+        {
+            if (string.Equals(name, theme, StringComparison.OrdinalIgnoreCase))
+                return name;
+        }
+
+        return ThemeIds.DefaultTheme;
     }
 
     [RelayCommand]

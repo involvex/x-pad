@@ -75,6 +75,7 @@ public class AppPathsTests
         Assert.Equal(Path.Combine(root, "session.json"), AppPaths.SessionPath);
         Assert.Equal(Path.Combine(root, "layout.json"), AppPaths.LayoutPath);
         Assert.Equal(Path.Combine(root, "recovery"), AppPaths.RecoveryDirectory);
+        Assert.Equal(Path.Combine(root, "themes"), AppPaths.ThemesDirectory);
         Assert.Equal(Path.Combine(root, "crash.log"), AppPaths.CrashLogPath);
     }
 

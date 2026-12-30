@@ -6,7 +6,6 @@
 - [ ] FEAT-018 remaining test gaps (PdfExportService, PrintService, EditorThemeService, LspManager)
 - [ ] FEAT-004 Named sessions + multi-root workspace roots
 - [ ] FEAT-023 (partial) multi-root workspace folder support
-- [ ] FEAT-013 custom themes / import TextMate themes
 - [ ] FEAT-017 English/German localization
 - [ ] FEAT-019 accessibility pass
 - [ ] FEAT-014 AI chat sidebar with diff-based accept/reject
@@ -16,8 +15,11 @@
 - [ ] FEAT-015 spell checking
 - [ ] FEAT-021 plugin system
 - [ ] FEAT-022 cross-platform printing, FEAT-024 settings import/export
+- [ ] FEAT-013 follow-ups: binary .tmTheme, theme `include` files, `semanticTokenColors`, workbench colors beyond the editor surface, watch `themes/`
+- [ ] Share imported TextMate themes: free announcement draft in SHARE.md
 
 ## Done
+- [x] FEAT-013 custom themes / import TextMate themes (.tmTheme + VS Code JSON; persistent `themes/` library; View → Theme and Preferences → Appearance)
 - [x] FEAT-009 LSP foldingRange, documentHighlight, selectionRange (Fold All uses server ranges when advertised; occurrence highlight prefers documentHighlight; expand/shrink selection `Shift+Alt+Right` / `Shift+Alt+Left`)
 - [x] FEAT-005 LSP completion depth (`completionItem/resolve`, docs popup, `textEdit` / bounded snippets / `additionalTextEdits`)
 - [x] FEAT-002 Diff engine + Compare view (Compare with Saved / Compare Files; side-by-side + unified; `Ctrl+Alt+D` / `Ctrl+Alt+C`)

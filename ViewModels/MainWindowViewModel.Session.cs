@@ -479,6 +479,7 @@ public partial class MainWindowViewModel
             Entry("View: Hacker Theme", null, "View", () => { ToggleHackerTheme(); return Task.CompletedTask; }),
             Entry("View: AMOLED Theme", null, "View", () => { ToggleAmoledTheme(); return Task.CompletedTask; }),
             Entry("View: GitHub Theme", null, "View", () => { ToggleGithubTheme(); return Task.CompletedTask; }),
+            Entry("View: Import TextMate Theme…", null, "View", () => ImportTheme()),
             Entry("View: Toggle Explorer", "Ctrl+B", "View", () => { ToggleExplorer(); return Task.CompletedTask; }),
             Entry("View: Preferences…", "Ctrl+,", "View", () => OpenPreferences()),
             Entry("View: Command Palette…", "Ctrl+Shift+P", "View", () => OpenCommandPalette()),
@@ -506,6 +507,17 @@ public partial class MainWindowViewModel
                 null,
                 "Favorites",
                 () => OpenFileFromPath(capture)));
+        }
+
+        foreach (var theme in CustomThemes)
+        {
+            var id = theme.Id;
+            var name = theme.Name;
+            entries.Add(Entry(
+                $"View: Theme {name}",
+                null,
+                "View",
+                () => { ApplyCustomTheme(id); return Task.CompletedTask; }));
         }
 
         return entries;
@@ -595,6 +607,7 @@ public partial class MainWindowViewModel
         else
             EditorThemeService.ApplyAppTheme(dialog.Result.Theme);
 
+        RefreshCustomThemes();
         ConfigureAutosaveTimer();
         ApplyAiDebugModeFromSettings();
 

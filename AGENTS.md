@@ -126,7 +126,7 @@ PowerShell scripts live in `scripts/`: `publish-win-x64.ps1`,
 - Copy full path / Reveal in Explorer; status bar shows file path
 - Tools: SendTo shortcut + per-user Open With (common text/code types)
 - Reload from disk (prompts when dirty)
-- Themes: Dark / Light / System / Monokai / Hacker / AMOLED / GitHub (TextMate + editor surface)
+- Themes: Dark / Light / System / Monokai / Hacker / AMOLED / GitHub (TextMate + editor surface); import `.tmTheme` or VS Code JSON via View → Theme or Preferences → Appearance (copied to `themes/` under `AppPaths`)
 - Minimize to tray (pref) with Recent submenu; editor context menu (invert select, Search Web)
 - Tab Open With (VS Code / Cursor / Windows Terminal); Favorites (File → Add/Open + tab context); double-click empty tab strip for a new blank tab; Export as PDF; embedded ConPTY terminal (Ctrl+`)
 
@@ -188,3 +188,4 @@ Manual: tabs + dirty close, dark theme, syntax highlight, Find/Replace, find in 
 - Portal-created in-progress Partner Center submissions block automated `msstore` publish until deleted in Partner Center.
 - Kilo AI completions use Gateway `https://api.kilo.ai/api/gateway` with model `kilo-auto/free`; auth needs the Gateway API key from app.kilo.ai Profile (not an extension session token).
 - Embedded ConPTY (`Iciclecreek.Avalonia.Terminal`) has repeatedly thrown unobserved `NullReferenceException` in `TerminalView.MaxScrollback` during process launch — keep terminal lifecycle defensive and watch for regressions.
+- TextMateSharp `ThemeReader` parses JSON themes only; XML `.tmTheme` files are converted to JSON in `TextMateThemeLoader` before load.
