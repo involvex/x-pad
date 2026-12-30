@@ -124,6 +124,26 @@ public class TextMateThemeLoaderTests
     }
 
     [Fact]
+    public void Load_from_path_reads_vscode_json_file()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "xpad-theme-file-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var path = Path.Combine(dir, "fixture.json");
+            File.WriteAllText(path, VsCodeJson);
+            var loaded = TextMateThemeLoader.Load(path);
+            Assert.Equal("Fixture VSCode", loaded.Name);
+            Assert.Equal("#282A36", loaded.BackgroundHex);
+            Assert.True(loaded.IsDark);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { /* best-effort */ }
+        }
+    }
+
+    [Fact]
     public void Load_rejects_empty_malformed_binary_and_oversized()
     {
         Assert.Throws<InvalidDataException>(() => TextMateThemeLoader.LoadText("   ", "x"));

@@ -11,6 +11,9 @@ public static class PdfExportService
     static PdfExportService()
     {
         QuestPDF.Settings.License = LicenseType.Community;
+        // QuestPDF 2026.9+ ignores OS fonts unless this is set; Consolas is the export default.
+        QuestPDF.Settings.UseSystemFonts = true;
+        QuestPDF.Settings.ThrowOnMissingFontFamilies = false;
     }
 
     public static void ExportPlainText(string path, string title, string text, string fontFamily = "Consolas", float fontSize = 10f)
