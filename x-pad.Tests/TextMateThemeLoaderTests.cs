@@ -124,6 +124,130 @@ public class TextMateThemeLoaderTests
     }
 
     [Fact]
+    public void LoadText_semanticTokenColors_become_token_scopes()
+    {
+        const string json = """
+            {
+              "name": "Semantic Fixture",
+              "colors": { "editor.background": "#101010", "editor.foreground": "#eeeeee" },
+              "tokenColors": [
+                { "scope": "comment", "settings": { "foreground": "#888888" } }
+              ],
+              "semanticTokenColors": {
+                "function": "#ff79c6",
+                "variable.readonly": { "foreground": "#8be9fd", "fontStyle": "italic" }
+              }
+            }
+            """;
+
+        var loaded = TextMateThemeLoader.LoadText(json, "fallback");
+        var tokens = loaded.RawTheme.GetTokenColors();
+        Assert.NotNull(tokens);
+        Assert.True(tokens!.Count >= 3);
+        Assert.Contains(tokens, t => ScopeContains(t.GetScope(), "comment"));
+        Assert.Contains(tokens, t => ScopeContains(t.GetScope(), "entity.name.function"));
+        Assert.Contains(tokens, t => ScopeContains(t.GetScope(), "variable.readonly"));
+    }
+
+    [Fact]
+    public void Load_resolves_include_and_child_overrides_colors()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "xpad-theme-include-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            File.WriteAllText(Path.Combine(dir, "base.json"), """
+                {
+                  "name": "Base",
+                  "colors": { "editor.background": "#111111", "editor.foreground": "#dddddd" },
+                  "tokenColors": [
+                    { "scope": "comment", "settings": { "foreground": "#666666" } }
+                  ]
+                }
+                """);
+            var child = Path.Combine(dir, "child.json");
+            File.WriteAllText(child, """
+                {
+                  "name": "Child Theme",
+                  "include": "./base.json",
+                  "colors": { "editor.background": "#282a36" },
+                  "tokenColors": [
+                    { "scope": "keyword", "settings": { "foreground": "#ff79c6" } }
+                  ],
+                  "semanticTokenColors": { "string": "#f1fa8c" }
+                }
+                """);
+
+            var loaded = TextMateThemeLoader.Load(child);
+            Assert.Equal("Child Theme", loaded.Name);
+            Assert.Equal("#282A36", loaded.BackgroundHex);
+            Assert.Equal("#DDDDDD", loaded.ForegroundHex);
+
+            var tokens = loaded.RawTheme.GetTokenColors();
+            Assert.NotNull(tokens);
+            Assert.Contains(tokens!, t => ScopeContains(t.GetScope(), "comment"));
+            Assert.Contains(tokens!, t => ScopeContains(t.GetScope(), "keyword"));
+            Assert.Contains(tokens!, t => ScopeContains(t.GetScope(), "string"));
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { /* best-effort */ }
+        }
+    }
+
+    [Fact]
+    public void Load_falls_back_when_include_is_missing_or_escapes()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "xpad-theme-include-bad-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var missing = Path.Combine(dir, "missing-include.json");
+            File.WriteAllText(missing, """
+                {
+                  "name": "Standalone",
+                  "include": "./does-not-exist.json",
+                  "colors": { "editor.background": "#010101", "editor.foreground": "#fefefe" },
+                  "tokenColors": [
+                    { "scope": "comment", "settings": { "foreground": "#777777" } }
+                  ]
+                }
+                """);
+            var loaded = TextMateThemeLoader.Load(missing);
+            Assert.Equal("Standalone", loaded.Name);
+            Assert.Equal("#010101", loaded.BackgroundHex);
+
+            var nested = Path.Combine(dir, "nested");
+            Directory.CreateDirectory(nested);
+            File.WriteAllText(Path.Combine(dir, "outside.json"), """
+                {
+                  "colors": { "editor.background": "#000000", "editor.foreground": "#ffffff" },
+                  "tokenColors": [ { "scope": "comment", "settings": { "foreground": "#111111" } } ]
+                }
+                """);
+            var escape = Path.Combine(nested, "escape.json");
+            File.WriteAllText(escape, """
+                {
+                  "name": "Escaped",
+                  "include": "../outside.json",
+                  "colors": { "editor.background": "#020202", "editor.foreground": "#eeeeee" },
+                  "tokenColors": [
+                    { "scope": "keyword", "settings": { "foreground": "#abcdef" } }
+                  ]
+                }
+                """);
+            var escaped = TextMateThemeLoader.Load(escape);
+            Assert.Equal("Escaped", escaped.Name);
+            Assert.Equal("#020202", escaped.BackgroundHex);
+            Assert.DoesNotContain(escaped.RawTheme.GetTokenColors()!, t => ScopeContains(t.GetScope(), "comment"));
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { /* best-effort */ }
+        }
+    }
+
+    [Fact]
     public void Load_from_path_reads_vscode_json_file()
     {
         var dir = Path.Combine(Path.GetTempPath(), "xpad-theme-file-" + Guid.NewGuid().ToString("N"));

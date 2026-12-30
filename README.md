@@ -9,7 +9,7 @@ Built with **.NET 10**, **Avalonia UI**, and **AvaloniaEdit** (TextMate highligh
 ## Highlights
 
 - Tabs, dirty close prompts, session restore (files + caret, including unsaved buffers); File → New Window (`Ctrl+Shift+N`)
-- MIT-friendly TextMate syntax highlighting + Dark / Light / System / Monokai / Hacker / AMOLED / GitHub themes; import `.tmTheme` or VS Code JSON themes
+- MIT-friendly TextMate syntax highlighting + Dark / Light / System / Monokai / Hacker / AMOLED / GitHub themes; import `.tmTheme` or VS Code JSON themes (`include` files and `semanticTokenColors` are resolved on load)
 - VS Code-style shortcuts by default (`Ctrl+P` Quick Open, `Ctrl+D` multi-cursor, `Ctrl+B` Explorer; Preferences → Shortcuts → VS Code)
 - Find / replace, find next of selection (`Ctrl+F3`), find/replace in selection (`Alt+L`), find/replace in open tabs (regex, whole word), bookmarks, bracket match, multi-occurrence edit, expand/shrink selection (`Shift+Alt+Right` / `Shift+Alt+Left`)
 - Compare with Saved (`Ctrl+Alt+D`) and Compare Files (`Ctrl+Alt+C`): side-by-side or unified line diff

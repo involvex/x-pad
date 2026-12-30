@@ -109,6 +109,42 @@ public class CustomThemeStoreTests
     }
 
     [Fact]
+    public void Import_flattens_include_so_library_load_keeps_parent_tokens()
+    {
+        using var tmp = new TempThemes();
+        var sourceDir = Path.Combine(tmp.Root, "pack");
+        Directory.CreateDirectory(sourceDir);
+        File.WriteAllText(Path.Combine(sourceDir, "base.json"), """
+            {
+              "colors": { "editor.background": "#111111", "editor.foreground": "#eeeeee" },
+              "tokenColors": [
+                { "scope": "comment", "settings": { "foreground": "#888888" } }
+              ]
+            }
+            """);
+        var child = Path.Combine(sourceDir, "pack.json");
+        File.WriteAllText(child, """
+            {
+              "name": "Packed",
+              "include": "./base.json",
+              "tokenColors": [
+                { "scope": "keyword", "settings": { "foreground": "#ff79c6" } }
+              ]
+            }
+            """);
+
+        var id = tmp.Store.Import(child);
+        var loaded = tmp.Store.TryLoad(id);
+        Assert.NotNull(loaded);
+        Assert.Equal("Packed", loaded!.Name);
+        Assert.Equal("#111111", loaded.BackgroundHex);
+        var stored = File.ReadAllText(tmp.Store.Resolve(id)!);
+        Assert.DoesNotContain("\"include\"", stored, StringComparison.Ordinal);
+        Assert.Contains("comment", stored, StringComparison.Ordinal);
+        Assert.Contains("keyword", stored, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void TryLoad_returns_imported_theme()
     {
         using var tmp = new TempThemes();
