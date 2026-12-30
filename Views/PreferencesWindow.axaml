@@ -107,9 +107,32 @@
                             <TextBlock Grid.Column="0" Text="Theme" VerticalAlignment="Center" />
                             <ComboBox Grid.Column="1"
                                       ItemsSource="{x:Static vm:PreferencesViewModel.ThemeChoices}"
-                                      SelectedItem="{Binding Theme}"
+                                      SelectedItem="{Binding BuiltinThemeSelection}"
                                       HorizontalAlignment="Stretch" />
                         </Grid>
+                        <TextBlock Text="Imported themes" FontWeight="SemiBold" />
+                        <ListBox ItemsSource="{Binding ImportedThemes}"
+                                 SelectedItem="{Binding SelectedImportedTheme}"
+                                 MinHeight="90"
+                                 MaxHeight="160">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate x:DataType="vm:CustomThemeMenuItem">
+                                    <TextBlock Text="{Binding Name}" Margin="4,2" />
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Import…" Click="OnImportTheme" />
+                            <Button Content="Delete" Command="{Binding DeleteImportedThemeCommand}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding ThemeImportStatus}"
+                                   Opacity="0.7"
+                                   FontSize="11"
+                                   TextWrapping="Wrap" />
+                        <TextBlock Text="Import copies .tmTheme or VS Code JSON themes into the X-Pad data folder."
+                                   Opacity="0.7"
+                                   FontSize="11"
+                                   TextWrapping="Wrap" />
                     </StackPanel>
 
                     <!-- Formatter -->

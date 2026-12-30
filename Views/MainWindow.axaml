@@ -292,6 +292,23 @@
                              ToggleType="Radio"
                              GroupName="AppTheme"
                              IsChecked="{Binding IsThemeGithub}" />
+                    <Separator IsVisible="{Binding HasCustomThemes}" />
+                    <MenuItem Header="_Imported"
+                              ItemsSource="{Binding CustomThemes}"
+                              IsVisible="{Binding HasCustomThemes}">
+                        <MenuItem.Styles>
+                            <Style Selector="MenuItem > MenuItem" x:DataType="vm:CustomThemeMenuItem">
+                                <Setter Property="Header" Value="{Binding Name}" />
+                                <Setter Property="Command" Value="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).ApplyCustomThemeCommand}" />
+                                <Setter Property="CommandParameter" Value="{Binding Id}" />
+                                <Setter Property="ToggleType" Value="Radio" />
+                                <Setter Property="GroupName" Value="AppTheme" />
+                                <Setter Property="IsChecked" Value="{Binding IsActive}" />
+                            </Style>
+                        </MenuItem.Styles>
+                    </MenuItem>
+                    <Separator />
+                    <MenuItem Header="Import TextMate _Theme..." Command="{Binding ImportThemeCommand}" />
                 </MenuItem>
                 <Separator />
                 <MenuItem Header="_Preferences..." Command="{Binding OpenPreferencesCommand}" InputGesture="Ctrl+OemComma" />

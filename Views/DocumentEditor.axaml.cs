@@ -761,13 +761,13 @@ public partial class DocumentEditor : UserControl
         _registry = new RegistryOptions(theme);
         _textMate = _editor.InstallTextMate(_registry);
         // InstallTextMate alone can leave a light editor surface; force the active theme.
-        var loaded = _registry.LoadTheme(theme);
+        var loaded = EditorThemeService.CurrentCustomTheme?.RawTheme ?? _registry.LoadTheme(theme);
         _textMate.SetTheme(loaded);
         if (_editorSecondary != null)
         {
             var secondaryRegistry = new RegistryOptions(theme);
             _textMateSecondary = _editorSecondary.InstallTextMate(secondaryRegistry);
-            _textMateSecondary.SetTheme(secondaryRegistry.LoadTheme(theme));
+            _textMateSecondary.SetTheme(EditorThemeService.CurrentCustomTheme?.RawTheme ?? secondaryRegistry.LoadTheme(theme));
         }
         ApplyEditorSurfaceColors();
         _searchPanel = SearchPanel.Install(_editor);
@@ -846,7 +846,9 @@ public partial class DocumentEditor : UserControl
         ApplySplitLayout();
         UpdateCaretStatus();
         // Ensure theme paints even when ThemeChanged was skipped (same theme already set).
-        OnThemeChanged(EditorThemeService.CurrentTextMateTheme);
+        OnThemeChanged(new EditorThemeChange(
+            EditorThemeService.CurrentTextMateTheme,
+            EditorThemeService.CurrentCustomTheme?.RawTheme));
     }
 
     private static void ConfigureEditorChrome(TextEditor editor)
@@ -1443,13 +1445,13 @@ public partial class DocumentEditor : UserControl
         _document.Language = LanguageHelper.GetLanguageDisplay(probe, _registry);
     }
 
-    private void OnThemeChanged(ThemeName theme)
+    private void OnThemeChanged(EditorThemeChange change)
     {
         if (_textMate == null || _registry == null)
             return;
 
-        _registry = new RegistryOptions(theme);
-        var loaded = _registry.LoadTheme(theme);
+        _registry = new RegistryOptions(change.TextMateTheme);
+        var loaded = change.CustomRawTheme ?? _registry.LoadTheme(change.TextMateTheme);
         _textMate.SetTheme(loaded);
         _textMateSecondary?.SetTheme(loaded);
         ApplyEditorSurfaceColors();

@@ -51,6 +51,8 @@ public static class AppPaths
 
     public static string RecoveryDirectory => Path.Combine(DataDirectory, "recovery");
 
+    public static string ThemesDirectory => Path.Combine(DataDirectory, "themes");
+
     public static string CrashLogPath => Path.Combine(DataDirectory, "crash.log");
 
     public static string? GetProcessDirectory()

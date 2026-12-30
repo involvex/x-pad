@@ -9,7 +9,7 @@ Built with **.NET 10**, **Avalonia UI**, and **AvaloniaEdit** (TextMate highligh
 ## Highlights
 
 - Tabs, dirty close prompts, session restore (files + caret, including unsaved buffers); File → New Window (`Ctrl+Shift+N`)
-- MIT-friendly TextMate syntax highlighting + Dark / Light / System / Monokai / Hacker / AMOLED / GitHub themes
+- MIT-friendly TextMate syntax highlighting + Dark / Light / System / Monokai / Hacker / AMOLED / GitHub themes; import `.tmTheme` or VS Code JSON themes
 - VS Code-style shortcuts by default (`Ctrl+P` Quick Open, `Ctrl+D` multi-cursor, `Ctrl+B` Explorer; Preferences → Shortcuts → VS Code)
 - Find / replace, find next of selection (`Ctrl+F3`), find/replace in selection (`Alt+L`), find/replace in open tabs (regex, whole word), bookmarks, bracket match, multi-occurrence edit, expand/shrink selection (`Shift+Alt+Right` / `Shift+Alt+Left`)
 - Compare with Saved (`Ctrl+Alt+D`) and Compare Files (`Ctrl+Alt+C`): side-by-side or unified line diff
@@ -26,7 +26,7 @@ Built with **.NET 10**, **Avalonia UI**, and **AvaloniaEdit** (TextMate highligh
 - Backup on save (`.bak`), optional autosave
 - Format Document (`Shift+Alt+F`): external `$FILE` command when set, otherwise LSP `textDocument/formatting`; optional format on save
 
-Settings and recovery live under `%APPDATA%\XPad\` by default (`settings.json`, `session.json`, `layout.json`, `recovery/`, `crash.log`). For a portable install, create a `XPad-data` folder beside `xpad.exe` before first launch — unpackaged builds then use that folder instead. Creating `XPad-data` does not copy existing AppData files. Microsoft Store / MSIX installs always use AppData. The main window uses a dockable layout (explorer, editor tabs, terminal); splitter positions and tool visibility are saved to `layout.json` on exit. Open document tabs come from `session.json` / your session, not from the dock layout file.
+Settings and recovery live under `%APPDATA%\XPad\` by default (`settings.json`, `session.json`, `layout.json`, `recovery/`, `themes/`, `crash.log`). For a portable install, create a `XPad-data` folder beside `xpad.exe` before first launch — unpackaged builds then use that folder instead. Creating `XPad-data` does not copy existing AppData files. Microsoft Store / MSIX installs always use AppData. The main window uses a dockable layout (explorer, editor tabs, terminal); splitter positions and tool visibility are saved to `layout.json` on exit. Open document tabs come from `session.json` / your session, not from the dock layout file.
 
 ## Run
 

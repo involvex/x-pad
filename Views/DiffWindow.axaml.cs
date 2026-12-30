@@ -35,7 +35,7 @@ public partial class DiffWindow : Window
         };
     }
 
-    private void OnThemeChanged(TextMateSharp.Grammars.ThemeName _) =>
+    private void OnThemeChanged(EditorThemeChange _) =>
         Dispatcher.UIThread.Post(ApplySurface);
 
     private void ApplySurface()

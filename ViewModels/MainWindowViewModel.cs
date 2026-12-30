@@ -177,6 +177,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public ObservableCollection<FavoriteMenuItem> FavoriteMenuItems { get; } = new();
 
+    public ObservableCollection<CustomThemeMenuItem> CustomThemes { get; } = new();
+
+    public bool HasCustomThemes => CustomThemes.Count > 0;
+
     public event EventHandler? RecentFilesChanged;
 
     public SettingsService Settings => _settingsService;
@@ -256,8 +260,10 @@ public partial class MainWindowViewModel : ViewModelBase
         _suppressViewStatus = false;
         RefreshRecentFiles();
         RefreshFavoriteFiles();
+        RefreshCustomThemes();
 
         EditorThemeService.ApplyAppTheme(_settingsService.Current.Theme);
+        PersistResolvedTheme();
 
         // Must exist before OpenWorkspace / session restore — those call SetStatusBaseline via OnWorkspaceChanged.
         _statusRestoreTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
@@ -457,6 +463,8 @@ public partial class MainWindowViewModel : ViewModelBase
         OnPropertyChanged(nameof(IsThemeHacker));
         OnPropertyChanged(nameof(IsThemeAmoled));
         OnPropertyChanged(nameof(IsThemeGithub));
+        foreach (var item in CustomThemes)
+            item.IsActive = string.Equals(Theme, ThemeIds.ToCustomSetting(item.Id), StringComparison.OrdinalIgnoreCase);
     }
 
     private void ApplyTheme(string theme)
@@ -465,7 +473,8 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             _settingsService.Update(s => s.Theme = theme);
             EditorThemeService.ApplyAppTheme(theme);
-            SetTransientStatus($"Theme: {theme}");
+            PersistResolvedTheme();
+            SetTransientStatus($"Theme: {ThemeDisplayName(Theme)}");
             NotifyThemeProperties();
             return;
         }
@@ -473,7 +482,49 @@ public partial class MainWindowViewModel : ViewModelBase
         Theme = theme;
         _settingsService.Update(s => s.Theme = theme);
         EditorThemeService.ApplyAppTheme(theme);
-        SetTransientStatus($"Theme: {theme}");
+        PersistResolvedTheme();
+        SetTransientStatus($"Theme: {ThemeDisplayName(Theme)}");
+    }
+
+    internal void RefreshCustomThemes()
+    {
+        CustomThemes.Clear();
+        foreach (var info in EditorThemeService.Store.List())
+        {
+            CustomThemes.Add(new CustomThemeMenuItem
+            {
+                Id = info.Id,
+                Name = info.Name,
+                IsActive = string.Equals(Theme, ThemeIds.ToCustomSetting(info.Id), StringComparison.OrdinalIgnoreCase)
+            });
+        }
+
+        OnPropertyChanged(nameof(HasCustomThemes));
+    }
+
+    private void PersistResolvedTheme()
+    {
+        var applied = EditorThemeService.CurrentAppTheme;
+        if (string.Equals(Theme, applied, StringComparison.OrdinalIgnoreCase) &&
+            string.Equals(_settingsService.Current.Theme, applied, StringComparison.OrdinalIgnoreCase))
+            return;
+
+        Theme = applied;
+        _settingsService.Update(s => s.Theme = applied);
+        NotifyThemeProperties();
+    }
+
+    private string ThemeDisplayName(string theme)
+    {
+        if (ThemeIds.TryGetCustomId(theme, out var id))
+        {
+            var match = CustomThemes.FirstOrDefault(t =>
+                string.Equals(t.Id, id, StringComparison.OrdinalIgnoreCase));
+            if (match != null)
+                return match.Name;
+        }
+
+        return theme;
     }
 
     public void CheckSelectedTabForExternalChanges()

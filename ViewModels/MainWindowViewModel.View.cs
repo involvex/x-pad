@@ -1,4 +1,9 @@
+using System;
+using System.IO;
+using System.Threading.Tasks;
+using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.Input;
+using x_pad.Services;
 
 namespace x_pad.ViewModels;
 
@@ -264,4 +269,47 @@ public partial class MainWindowViewModel
     }
 
     private void SetTheme(string theme) => ApplyTheme(theme);
+
+    [RelayCommand]
+    private void ApplyCustomTheme(string? id)
+    {
+        if (string.IsNullOrWhiteSpace(id))
+            return;
+        ApplyTheme(ThemeIds.ToCustomSetting(id));
+    }
+
+    [RelayCommand]
+    private async Task ImportTheme()
+    {
+        var topLevel = GetHostWindow();
+        if (topLevel == null)
+            return;
+
+        var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        {
+            Title = "Import TextMate Theme",
+            AllowMultiple = false,
+            FileTypeFilter =
+            [
+                new FilePickerFileType("TextMate / VS Code themes")
+                {
+                    Patterns = ["*.tmTheme", "*.json"]
+                }
+            ]
+        });
+
+        if (files.Count == 0)
+            return;
+
+        try
+        {
+            var id = EditorThemeService.Store.Import(files[0].Path.LocalPath);
+            RefreshCustomThemes();
+            ApplyTheme(ThemeIds.ToCustomSetting(id));
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
+        {
+            SetTransientStatus("Theme import failed: " + ex.Message);
+        }
+    }
 }
