@@ -22,6 +22,7 @@
         <a href="https://apps.microsoft.com/detail/9p88nmm8f1wl?cid=DevShareMCLPCS&amp;hl=de-DE&amp;gl=US">Microsoft Store</a>
         <a href="https://github.com/involvex/x-pad">GitHub</a>
         <a href="https://github.com/involvex/x-pad/releases">Releases</a>
+        <a href="https://github.com/involvex/x-pad/blob/main/docs/README.md">Docs</a>
         <a href="./privacy.html">Privacy</a>
       </nav>
     </header>
@@ -36,6 +37,7 @@
           <li><a href="#language">Language tools</a></li>
           <li><a href="#shortcuts">Shortcuts</a></li>
           <li><a href="#settings">Settings &amp; updates</a></li>
+          <li><a href="#docs">Full documentation</a></li>
         </ol>
       </nav>
 
@@ -49,7 +51,7 @@
             <strong>AvaloniaEdit</strong> (TextMate highlighting). Tabs, session restore,
             encodings that round-trip, and optional LSP — without the IDE weight.
           </p>
-          <span class="version-pill">docs for 0.5.15</span>
+          <span class="version-pill">docs for v0.5.21</span>
         </header>
 
         <section class="section" id="overview">
@@ -154,7 +156,7 @@ pwsh scripts/publish-msix.ps1 `
             <li>Large-file guard (above 8&nbsp;MB): plain open, skip folding / word completion / full-text LSP.</li>
             <li>Crash recovery for dirty/untitled buffers; clean exit clears <code class="inline">recovery/</code>.</li>
             <li>Optional autosave, <code class="inline">.bak</code> backup on save, trim + final newline on save.</li>
-            <li>Command palette (<span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>P</kbd></span>), Quick Open (<span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>E</kbd></span>), embedded terminal (<span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>`</kbd></span>).</li>
+            <li>Command palette (<span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>P</kbd></span>), Quick Open (<span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>P</kbd></span>), embedded terminal (<span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>`</kbd></span>).</li>
           </ul>
         </section>
 
@@ -199,7 +201,7 @@ pwsh scripts/publish-msix.ps1 `
               <tr><td>Save / Save As</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>S</kbd></span> / <span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>S</kbd></span></td></tr>
               <tr><td>Close tab / Reopen</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>W</kbd></span> / <span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>T</kbd></span></td></tr>
               <tr><td>Next / previous tab</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Tab</kbd></span> / <span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>Tab</kbd></span></td></tr>
-              <tr><td>Print</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>P</kbd></span></td></tr>
+              <tr><td>Print</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Alt</kbd><span class="plus">+</span><kbd>P</kbd></span></td></tr>
               <tr><td>Compare with Saved</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Alt</kbd><span class="plus">+</span><kbd>D</kbd></span></td></tr>
               <tr><td>Compare Files</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Alt</kbd><span class="plus">+</span><kbd>C</kbd></span></td></tr>
             </tbody>
@@ -215,7 +217,7 @@ pwsh scripts/publish-msix.ps1 `
               <tr><td>Find in folder</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>H</kbd></span></td></tr>
               <tr><td>Go to line</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>G</kbd></span></td></tr>
               <tr><td>Command palette</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>P</kbd></span></td></tr>
-              <tr><td>Quick Open</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>E</kbd></span></td></tr>
+              <tr><td>Quick Open</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>P</kbd></span></td></tr>
               <tr><td>Preferences</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>,</kbd></span></td></tr>
             </tbody>
           </table>
@@ -224,9 +226,10 @@ pwsh scripts/publish-msix.ps1 `
           <table class="kbd-table">
             <thead><tr><th>Action</th><th>Keys</th></tr></thead>
             <tbody>
-              <tr><td>Duplicate / move line</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>D</kbd></span> / <span class="kbd"><kbd>Alt</kbd><span class="plus">+</span><kbd>↑</kbd></span> <span class="kbd"><kbd>↓</kbd></span></td></tr>
+              <tr><td>Duplicate line</td><td><span class="kbd"><kbd>Shift</kbd><span class="plus">+</span><kbd>Alt</kbd><span class="plus">+</span><kbd>↓</kbd></span></td></tr>
+              <tr><td>Move line up / down</td><td><span class="kbd"><kbd>Alt</kbd><span class="plus">+</span><kbd>↑</kbd></span> / <span class="kbd"><kbd>Alt</kbd><span class="plus">+</span><kbd>↓</kbd></span></td></tr>
               <tr><td>Select line / all occurrences</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>L</kbd></span> / <span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Shift</kbd><span class="plus">+</span><kbd>L</kbd></span></td></tr>
-              <tr><td>Add next occurrence</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>D</kbd></span> / <span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Alt</kbd><span class="plus">+</span><kbd>→</kbd></span></td></tr>
+              <tr><td>Add next occurrence</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>D</kbd></span></td></tr>
               <tr><td>Add caret above / below</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>Alt</kbd><span class="plus">+</span><kbd>↑</kbd></span> / <span class="kbd"><kbd>↓</kbd></span></td></tr>
               <tr><td>Column insert carets</td><td><span class="kbd"><kbd>Shift</kbd><span class="plus">+</span><kbd>Alt</kbd><span class="plus">+</span><kbd>Insert</kbd></span></td></tr>
               <tr><td>Toggle comment</td><td><span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>/</kbd></span></td></tr>
@@ -259,12 +262,14 @@ pwsh scripts/publish-msix.ps1 `
           <ul>
             <li><code class="inline">settings.json</code> — editor prefs, LSP commands, recent files, update prefs</li>
             <li><code class="inline">session.json</code> — last open files + caret (and unsaved buffer text)</li>
+            <li><code class="inline">layout.json</code> — dock splitter positions and tool visibility</li>
+            <li><code class="inline">crash.log</code> — unexpected UI exceptions</li>
             <li><code class="inline">recovery/</code> — dirty/untitled snapshots (cleared on clean exit)</li>
             <li><code class="inline">themes/</code> — imported <code class="inline">.tmTheme</code> and VS Code JSON themes</li>
           </ul>
           <p>
             Preferences (<span class="kbd"><kbd>Ctrl</kbd><span class="plus">+</span><kbd>,</kbd></span>) use a sidebar:
-            Editor, Saving, Appearance, Formatter, Language servers, Updates.
+            Editor, Saving, Appearance, Formatter, Language servers, AI, Shortcuts, Updates.
             Appearance lists the built-in themes and any imported TextMate / VS Code JSON themes.
           </p>
           <div class="callout">
@@ -278,6 +283,18 @@ pwsh scripts/publish-msix.ps1 `
             Cut a release with <code class="inline">pwsh scripts/release.ps1</code> (patch bump by default).
             Tag push runs the release workflow and attaches the Windows zips.
           </p>
+        </section>
+
+        <section class="section" id="docs">
+          <h2>Full documentation</h2>
+          <p>
+            The complete v0.5.21 guides live in the repository:
+          </p>
+          <ul>
+            <li><a href="https://github.com/involvex/x-pad/blob/main/docs/README.md">Documentation index</a> (with screenshots) · <a href="https://github.com/involvex/x-pad/blob/main/docs/getting-started.md">Getting started</a> — Store/ZIP install, portable <code class="inline">XPad-data</code>, Send to / Open with, uninstall</li>
+            <li><a href="https://github.com/involvex/x-pad/blob/main/docs/shortcuts.md">Keyboard shortcuts</a> · <a href="https://github.com/involvex/x-pad/blob/main/docs/lsp-and-ai.md">LSP and AI</a> · <a href="https://github.com/involvex/x-pad/blob/main/docs/troubleshooting.md">Troubleshooting</a></li>
+            <li><a href="https://github.com/involvex/x-pad/blob/main/docs/maintainers/releasing.md">Maintainers: releasing</a> — publishing, MSIX/Store packaging, release process</li>
+          </ul>
         </section>
 
         <footer class="footer">
