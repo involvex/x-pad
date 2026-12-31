@@ -1,54 +1,108 @@
 # X-Pad
 
-Lightweight Notepad / Notepad++ / Atom-style editor for daily text editing.
+A lightweight Notepad / Notepad++ / Atom-style editor for daily text editing —
+tabs, TextMate syntax highlighting, session restore, and optional LSP/AI,
+without IDE weight. Built with **.NET 10**, **Avalonia UI**, and
+**AvaloniaEdit**.
 
-Built with **.NET 10**, **Avalonia UI**, and **AvaloniaEdit** (TextMate highlighting).
+[![Get it from Microsoft Store](https://get.microsoft.com/images/en-us%20dark.svg)](https://get.microsoft.com/installer/download/9P88NMM8F1WL?referrer=appbadge)
 
-**Documentation:** [involvex.github.io/x-pad](https://involvex.github.io/x-pad/) — preview locally by opening [`site/index.html`](site/index.html).
+## Get X-Pad
 
-## Highlights
+- **Microsoft Store** (Windows, auto-updates):
+  [apps.microsoft.com/detail/9p88nmm8f1wl](https://apps.microsoft.com/detail/9p88nmm8f1wl?cid=DevShareMCLPCS&hl=de-DE&gl=US)
+  — product `9P88NMM8F1WL`
+- **Release ZIP** (no install, portable): `xpad-win-x64.zip` or
+  `xpad-win-x64-selfcontained.zip` from
+  [GitHub Releases](https://github.com/involvex/x-pad/releases). Create an
+  `XPad-data` folder beside `xpad.exe` for fully portable settings/data.
+- **From source / dev machine:** `dotnet run` (see [Quick start](#quick-start))
 
-- Tabs, dirty close prompts, session restore (files + caret, including unsaved buffers); File → New Window (`Ctrl+Shift+N`)
-- MIT-friendly TextMate syntax highlighting + Dark / Light / System / Monokai / Hacker / AMOLED / GitHub themes; import `.tmTheme` or VS Code JSON themes (`include` files and `semanticTokenColors` are resolved on load)
-- VS Code-style shortcuts by default (`Ctrl+P` Quick Open, `Ctrl+D` multi-cursor, `Ctrl+B` Explorer; Preferences → Shortcuts → VS Code)
-- Find / replace, find next of selection (`Ctrl+F3`), find/replace in selection (`Alt+L`), find/replace in open tabs (regex, whole word), bookmarks, bracket match, multi-occurrence edit, expand/shrink selection (`Shift+Alt+Right` / `Shift+Alt+Left`)
-- Compare with Saved (`Ctrl+Alt+D`) and Compare Files (`Ctrl+Alt+C`): side-by-side or unified line diff
-- True multi-cursor (Preferences → Editor, on by default): independent carets, `Ctrl+Alt+Up` / `Ctrl+Alt+Down`, Alt+click, column insert (`Shift+Alt+Insert`); turn the flag off to keep `Ctrl+D` occurrence-only. Large files still skip multi-cursor
-- Completions + optional stdio LSP (hover, completion docs + `completionItem/resolve`, snippets, signature help on `(`/`,` or Ctrl+Shift+Space, Problems dock Ctrl+Shift+M, F12 definition, Shift+F12 references, Ctrl+T workspace symbols with resolve for URI-only hits, outline, Ctrl+. code actions / text edits + create/rename/delete files + executeCommand, Ctrl+Shift+R rename, document formatting when no external format command, `foldingRange` / `documentHighlight` / `selectionRange` when the server advertises them)
-- Optional AI ghost-text completions (default `Ctrl+Alt+Space`, configurable in Preferences → AI) via any OpenAI-compatible API (Kilo Free, Ollama, custom); Tab accepts, Esc dismisses
-- Encoding / BOM / line endings preserved on save; re-decode from disk bytes (incl. UTF-16 BE)
-- Read-only buffers, crash recovery for dirty/untitled tabs, live external-change watching
-- Large-file guard (8 MB+): open as plain text without folding / word completion / LSP
-- Per-tab word wrap; per-buffer Tabs / Spaces (detected from the file; status-bar toggle)
-- Open Folder / file tree explorer (Explorer falls back to last folder or home); find/replace in folder (`Ctrl+Shift+H`)
-- Favorites (File menu + tab context), Selection / Find menus, double-click empty tab strip for a new tab
-- CLI open-or-create (files) or open folder; single-instance file handoff, Send To / Open With helpers
-- Backup on save (`.bak`), optional autosave
-- Format Document (`Shift+Alt+F`): external `$FILE` command when set, otherwise LSP `textDocument/formatting`; optional format on save
+Full install/uninstall guidance: [docs/getting-started.md](docs/getting-started.md).
+Documentation site: <https://involvex.github.io/x-pad/>.
 
-Settings and recovery live under `%APPDATA%\XPad\` by default (`settings.json`, `session.json`, `layout.json`, `recovery/`, `themes/`, `crash.log`). For a portable install, create a `XPad-data` folder beside `xpad.exe` before first launch — unpackaged builds then use that folder instead. Creating `XPad-data` does not copy existing AppData files. Microsoft Store / MSIX installs always use AppData. The main window uses a dockable layout (explorer, editor tabs, terminal); splitter positions and tool visibility are saved to `layout.json` on exit. Open document tabs come from `session.json` / your session, not from the dock layout file.
+## Screenshots
 
-## Run
+![X-Pad editing a C# file](docs/assets/screenshot-editor.png)
+
+![X-Pad diff view (Compare with Saved)](docs/assets/screenshot-diff.png)
+
+![X-Pad Preferences, Appearance page](docs/assets/screenshot-preferences.png)
+
+## Features
+
+- **Tabs & session** — dirty close prompts, pinned tabs, reopen closed tabs
+  (`Ctrl+Shift+T`), new window (`Ctrl+Shift+N`); session restore of files,
+  caret positions, and unsaved buffers; crash recovery snapshots.
+- **Syntax & themes** — TextMate highlighting; Dark / Light / System /
+  Monokai / Hacker / AMOLED / GitHub themes; import `.tmTheme` or VS Code
+  JSON themes (`include` files and `semanticTokenColors` resolved on load).
+- **Finding** — find/replace in buffer, in selection (`Alt+L`), in open tabs
+  (`Ctrl+Shift+F`), and in folders (`Ctrl+Shift+H`); find next/previous of
+  selection (`Ctrl+F3`); case / whole-word / regex throughout.
+- **Compare** — Compare with Saved (`Ctrl+Alt+D`) and Compare Files
+  (`Ctrl+Alt+C`): side-by-side or unified line diff (files over 8 MB skipped).
+- **Multi-cursor** — true multi-cursor on by default: `Ctrl+D` next
+  occurrence, `Ctrl+Shift+L` all occurrences, `Ctrl+Alt+Up/Down` carets,
+  Alt+click, column insert (`Shift+Alt+Insert`), rectangular selection.
+- **Editing** — bookmarks (`Ctrl+F2`/`F2`), bracket match/jump, expand/shrink
+  selection, select line (`Ctrl+L`), duplicate/move line, case transforms,
+  join lines, line/block comments (`Ctrl+/`), auto-indent, per-tab word wrap
+  (`Alt+Z`), per-buffer tabs-vs-spaces detection.
+- **File fidelity** — encoding, BOM, and CRLF/LF/CR preserved on save;
+  re-decode from disk bytes (incl. UTF-16 BE); read-only buffers; optional
+  `.bak` backup, autosave, trim + final newline, format on save.
+- **Workspace** — Open Folder (`Ctrl+Shift+O`) with file-tree explorer
+  (new/rename/delete/copy/paste), favorites, embedded terminal (`Ctrl+\``),
+command palette (`Ctrl+Shift+P`), Quick Open (`Ctrl+P`).
+- **Language tools** — word completion plus optional stdio LSP (hover,
+  completions with resolve/snippets, signature help, Problems dock,
+  go-to-definition `F12`, references, workspace symbols `Ctrl+T`, outline,
+  code actions `Ctrl+.`, rename `Ctrl+Shift+R`, formatting, folding ranges,
+  document highlight, selection ranges) and optional AI ghost text
+  (`Ctrl+Alt+Space`, Tab to accept) via OpenAI-compatible providers
+  (Kilo Free, Ollama, custom). See [docs/lsp-and-ai.md](docs/lsp-and-ai.md).
+- **Platform** — CLI open-or-create (`xpad file`, `xpad folder`, `xpad
+--help`), Windows single-instance file handoff, Send to / Open with
+  helpers, large-file guard (8 MB+ opens plain), GitHub Releases updater
+  (Store installs use the Store instead), minimize-to-tray, PDF export,
+  printing.
+
+Settings and recovery live under `%APPDATA%\XPad\` by default
+(`settings.json`, `session.json`, `layout.json`, `recovery/`, `themes/`,
+`crash.log`) — or in a portable `XPad-data\` folder beside the exe.
+Store/MSIX installs always use AppData. Details:
+[docs/getting-started.md](docs/getting-started.md) ·
+[docs/troubleshooting.md](docs/troubleshooting.md).
+
+## Documentation
+
+| Guide                                                          | Contents                                                        |
+| -------------------------------------------------------------- | --------------------------------------------------------------- |
+| [docs/README.md](docs/README.md)                               | Documentation index + screenshots                               |
+| [docs/getting-started.md](docs/getting-started.md)             | Store/ZIP install, portable mode, shell integration, uninstall  |
+| [docs/shortcuts.md](docs/shortcuts.md)                         | All default shortcuts (verified against the keybinding catalog) |
+| [docs/lsp-and-ai.md](docs/lsp-and-ai.md)                       | Language servers and AI ghost-text setup                        |
+| [docs/troubleshooting.md](docs/troubleshooting.md)             | Recovery, `crash.log`, data folders, common Windows problems    |
+| [docs/maintainers/releasing.md](docs/maintainers/releasing.md) | Publishing, MSIX/Store packaging, release process (maintainers) |
+
+## Quick start
 
 ```bash
 dotnet restore
 dotnet build
 dotnet run
 dotnet test
-pwsh scripts/smoke-cli.ps1
 ```
-
-Open files from the shell:
 
 ```bash
 dotnet run -- path\to\file.txt
 dotnet run -- new-notes.txt    # empty buffer; Save creates the file
+dotnet run -- path\to\folder   # open as workspace
 xpad --help
 ```
 
-### Global `xpad` via Bun link
-
-Point a global `xpad` command at the Release build of this checkout:
+Global `xpad` command via Bun link (points at the Release build):
 
 ```bash
 dotnet build -c Release
@@ -56,71 +110,29 @@ bun link
 xpad path\to\file.txt
 ```
 
-`scripts/xpad.js` launches `bin/Release/net10.0/xpad.exe`. Rebuild with `dotnet build -c Release` after code changes. A second launch still hands files to the running instance.
+## Development
 
-## Windows publish / Notepad-style integration
-
-```powershell
-pwsh scripts/publish-win-x64.ps1
-pwsh scripts/install-open-with.ps1 -ExePath .\publish\win-x64\xpad.exe
+```bash
+bun run format          # dotnet format x-pad.slnx
+dotnet test             # xUnit suite in x-pad.Tests/
+pwsh scripts/smoke-cli.ps1
 ```
 
-This adds **Send to → X-Pad** and per-user **Open with** for common text/code types. It does **not** replace `notepad.exe` as the system default.
-
-## Microsoft Store (MSIX)
-
-Create an **MSIX- oder PWA-App** product in Partner Center (not EXE/MSI). Copy **Product identity** values (package name, `CN=…` publisher, publisher display name), then pack:
-
-```powershell
-# Local sideload (default XPad.Dev identity)
-pwsh scripts/publish-msix.ps1 -Install
-
-# Store upload — use identity from Partner Center
-pwsh scripts/publish-msix.ps1 `
-  -PackageName "<identity name>" `
-  -Publisher "<CN=... from Partner Center>" `
-  -PublisherDisplayName "<publisher display name>"
-```
-
-Requires the Windows 10/11 SDK (`makeappx` / `signtool`). Output: `publish/xpad-<version>-win-x64.msix`. The Store re-signs the package; do not attach the MSIX to GitHub Releases (zip releases stay unchanged). A Store/MSIX install skips the GitHub updater and is updated by the Store. Listing still needs screenshots, 1:1 box art, a privacy-policy URL ([site/privacy.html](https://involvex.github.io/x-pad/privacy.html)), and the IARC age rating.
-
-Public listing: [apps.microsoft.com/detail/9p88nmm8f1wl](https://apps.microsoft.com/detail/9p88nmm8f1wl?cid=DevShareMCLPCS&hl=de-DE&gl=US) (product **9P88NMM8F1WL**).
-
-[![Get it from Microsoft Store](https://get.microsoft.com/images/en-us%20dark.svg)](https://get.microsoft.com/installer/download/9P88NMM8F1WL?referrer=appbadge)
-
-The docs site ([site/index.html](site/index.html)) embeds the interactive Store badge (`ms-store-badge`, product **9P88NMM8F1WL**). For plain Markdown / places that cannot load the web component, use the image badge above.
-
-A `v*` tag (or a manual run of the [release workflow](.github/workflows/release.yml)) also packs that MSIX and submits product **9P88NMM8F1WL** via the Microsoft Store Developer CLI when these repository secrets are set: `PARTNER_CENTER_TENANT_ID`, `PARTNER_CENTER_SELLER_ID`, `PARTNER_CENTER_CLIENT_ID`, `PARTNER_CENTER_CLIENT_SECRET`. If any secret is missing, Store submit steps are skipped; zip GitHub Releases are unchanged. An in-progress submission started in the Partner Center UI blocks the release Store job until that draft is deleted in the dashboard (the submission API cannot remove portal-created drafts).
-
-## Cut a release
-
-```powershell
-pwsh scripts/release.ps1              # patch bump (default)
-pwsh scripts/release.ps1 -Bump minor
-pwsh scripts/release.ps1 -Version 1.0.0
-pwsh scripts/release.ps1 -DryRun
-```
-
-Updates `<Version>` in `x-pad.csproj` (About panel), `package.json`, and `CHANGELOG.md`, then commits, tags `vX.Y.Z`, and pushes. The [release workflow](.github/workflows/release.yml) builds the zips, creates the GitHub Release for that tag, and (when the Partner Center secrets above are set) submits the Store MSIX.
-
-## Settings
-
-Stored under `%APPDATA%\XPad\` (or `XPad-data\` beside the executable when that folder exists):
-
-- `settings.json` — editor prefs, LSP commands, recent files, update prefs
-- `session.json` — last open files + caret positions (and unsaved buffer text)
-- `layout.json` — dock splitter positions and tool panel state (not open file tabs)
-- `recovery/` — dirty/untitled buffer snapshots (cleared on clean exit)
-- `crash.log` — unexpected UI exceptions
-
-Preferences (`Ctrl+,`) use a sidebar: Editor, Saving, Appearance, Formatter, Language servers, AI, Shortcuts, Updates. Shortcut overrides are stored in `settings.json` (`KeyBindings`); blank/missing entries keep the built-in defaults. AI completions are off until you set a base URL / model (presets for Kilo Free and Ollama).
+Architecture (Views / ViewModels / Services / Editor / Models), commands, and
+contributor notes: [AGENTS.md](AGENTS.md). Maintainer publishing/MSIX/release
+runbook: [docs/maintainers/releasing.md](docs/maintainers/releasing.md).
 
 ## Updates
 
-**Help → Check for Updates** (and Preferences → Updates) query [GitHub Releases](https://github.com/involvex/x-pad/releases/latest). When a newer version is available you can update in place from a published install, or open the release page from a `dotnet run` / `bin\` build. Microsoft Store / MSIX installs skip this path and show that the Store handles updates.
-
-`pwsh scripts/publish-win-x64.ps1` writes `xpad.install.json` into the publish folder so the updater downloads the matching zip (`xpad-win-x64.zip` or `xpad-win-x64-selfcontained.zip`). Startup update checks are on by default (at most once every 12 hours) and never download until you confirm.
+**Help → Check for Updates** queries
+[GitHub Releases](https://github.com/involvex/x-pad/releases/latest);
+published installs update in place after confirmation (startup checks at
+most every 12 hours, never auto-download). Microsoft Store / MSIX installs
+skip this path — the Store handles updates.
 
 ## License
 
-Project code is intended as a modern notepad replacement on Avalonia’s MIT stack; check third-party package licenses (Avalonia, TextMateSharp, etc.) for redistribution.
+Project code is released under the
+[MIT License](https://github.com/involvex/x-pad/blob/main/LICENSE); check
+third-party package licenses (Avalonia, TextMateSharp, etc.) for
+redistribution.

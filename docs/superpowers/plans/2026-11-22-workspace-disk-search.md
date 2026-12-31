@@ -1,3 +1,5 @@
+> **Historical design note.** This 0.x-era implementation plan is kept for context; shipped behaviour is documented in the [documentation index](../../README.md). Trust the current guides and code over this plan.
+
 # 0.4 Workspace + Disk Search Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans (native) or superpowers:subagent-driven-development. Steps use checkbox (`- [ ]`) syntax for tracking.
@@ -31,11 +33,13 @@
 ### Task 1: WorkspaceService + settings
 
 **Files:**
+
 - Create: `Services/WorkspaceService.cs`
 - Modify: `Models/AppSettings.cs`
 - Test: `x-pad.Tests/WorkspaceServiceTests.cs`
 
 **Interfaces:**
+
 - Produces: `WorkspaceService` with `string? Root`, `event EventHandler? Changed`, `bool TryOpen(string path)`, `void Close()`, `IReadOnlyList<string> DefaultExcludeSegmentNames`
 
 - [ ] Add `LastWorkspacePath` and `List<string> WorkspaceExcludeNames` (defaults above) to `AppSettings`
@@ -46,10 +50,12 @@
 ### Task 2: CliArgs directories
 
 **Files:**
+
 - Modify: `Services/CliArgs.cs`
 - Test: `x-pad.Tests/CliArgsTests.cs`
 
 **Interfaces:**
+
 - Produces: `ResolveWorkspacePaths(args)` → existing directories; `ResolveFilePaths` unchanged for files
 - Or: return a discriminated result — prefer separate `ResolveWorkspacePaths` to avoid breaking file open-or-create
 
@@ -60,10 +66,12 @@
 ### Task 3: DiskSearch
 
 **Files:**
+
 - Create: `Services/DiskSearch.cs`
 - Test: `x-pad.Tests/DiskSearchTests.cs`
 
 **Interfaces:**
+
 - Consumes: `TabSearch`, `LargeFilePolicy`, exclude name list
 - Produces: `DiskSearch.Search(root, pattern, TabSearchOptions, excludes, maxHits=2000) -> DiskSearchResult`
 - Produces: `DiskSearch.IsSkippableFile(path)` / binary heuristic
@@ -76,10 +84,12 @@
 ### Task 4: Disk replace helper
 
 **Files:**
+
 - Create: `Services/DiskReplace.cs` (or methods on `DiskSearch`)
 - Test: `x-pad.Tests/DiskReplaceTests.cs`
 
 **Interfaces:**
+
 - Produces: `ApplyReplacements(path, matches, replacement, useRegex, pattern, FileService, openTabText?)` policy:
   1. If open dirty tab text provided → return updated text for caller to apply to `Document`
   2. Else read/write via `FileService` preserving encoding/EOL
@@ -90,10 +100,12 @@
 ### Task 5: File tree UI + open folder commands
 
 **Files:**
+
 - Create: `ViewModels/FileTreeNode.cs`, `ViewModels/FileTreeViewModel.cs`, `Views/FileTreePanel.axaml(.cs)`
 - Modify: `Views/MainWindow.axaml(.cs)`, `ViewModels/MainWindowViewModel.cs`
 
 **Interfaces:**
+
 - Consumes: `WorkspaceService`
 - Produces: lazy children; double-click / Enter opens file via `OpenFileFromPath`
 
@@ -105,10 +117,12 @@
 ### Task 6: Find in Folder dialog
 
 **Files:**
+
 - Create: `Views/FindInFolderWindow.axaml(.cs)`
 - Modify: `ViewModels/MainWindowViewModel.cs`, `Views/MainWindow.axaml`
 
 **Interfaces:**
+
 - Consumes: `DiskSearch`, `DiskReplace`, open tabs collection
 - Gesture: `Ctrl+Shift+H` Find in Folder; keep `Ctrl+Shift+F` for open tabs
 
@@ -119,9 +133,11 @@
 ### Task 7: LSP root retarget
 
 **Files:**
+
 - Modify: `Services/Lsp/LspManager.cs`, `ViewModels/MainWindowViewModel.cs`
 
 **Interfaces:**
+
 - Consumes: optional `Func<string?> workspaceRootProvider` or inject `WorkspaceService`
 - On workspace `Changed`: `await ResetAsync()`
 
@@ -132,6 +148,7 @@
 ### Task 8: Docs smoke + finish
 
 **Files:**
+
 - Modify: `README.md`, `AGENTS.md`
 
 - [ ] Document Open Folder, Find in Folder, excludes, `Ctrl+Shift+H`
