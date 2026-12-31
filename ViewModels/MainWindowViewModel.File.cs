@@ -619,6 +619,7 @@ public partial class MainWindowViewModel
         }
 
         _fileWatcher.Dispose();
+        EditorThemeService.Store.Changed -= OnCustomThemeLibraryChanged;
         return true;
     }
 

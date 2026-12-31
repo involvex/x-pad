@@ -155,6 +155,54 @@ public class CustomThemeStoreTests
         Assert.Equal("#111111", loaded.BackgroundHex);
     }
 
+    [Fact]
+    public void Import_binary_tmTheme_normalizes_library_json()
+    {
+        using var tmp = new TempThemes();
+        var source = Path.Combine(tmp.Root, "binary.tmTheme");
+        File.WriteAllBytes(source, Convert.FromBase64String(BinaryTwinBase64));
+
+        var id = tmp.Store.Import(source);
+        Assert.Equal("binary", id);
+        var stored = tmp.Store.Resolve(id);
+        Assert.NotNull(stored);
+        Assert.Equal(".json", Path.GetExtension(stored), StringComparer.OrdinalIgnoreCase);
+        Assert.StartsWith("{", File.ReadAllText(stored!).TrimStart());
+
+        var loaded = tmp.Store.TryLoad(id);
+        Assert.NotNull(loaded);
+        Assert.Equal("Fixture Dark", loaded!.Name);
+        Assert.Contains(tmp.Store.List(), item => item.Id == id && item.Name == "Fixture Dark");
+    }
+
+    [Fact]
+    public void Watcher_lists_theme_dropped_into_library()
+    {
+        using var tmp = new TempThemes();
+        using var signaled = new ManualResetEventSlim(false);
+        tmp.Store.Changed += (_, _) => signaled.Set();
+
+        var dropped = Path.Combine(tmp.Store.DirectoryPath, "dropped.json");
+        File.WriteAllText(dropped, MiniJson);
+
+        CustomThemeInfo? found = null;
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (DateTime.UtcNow < deadline)
+        {
+            found = tmp.Store.List().FirstOrDefault(item => item.Id == "dropped");
+            if (found != null && signaled.IsSet)
+                break;
+            Thread.Sleep(50);
+        }
+
+        Assert.NotNull(found);
+        Assert.Equal("Store Theme", found!.Name);
+        Assert.True(signaled.Wait(TimeSpan.FromSeconds(5)));
+    }
+
+    private const string BinaryTwinBase64 =
+        "YnBsaXN0MDDSAQIDBFRuYW1lWHNldHRpbmdzXEZpeHR1cmUgRGFya6IFC9ECBtIHCAkKWmJhY2tncm91bmRaZm9yZWdyb3VuZFcjMUUxRTFFVyNENEQ0RDTSDAINDlVzY29wZVdjb21tZW500QgPVyM2QTk5NTUIDRIbKCsuMz5JUVleZGxvAAAAAAAAAQEAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAHc=";
+
     private sealed class TempThemes : IDisposable
     {
         public string Root { get; } = Path.Combine(Path.GetTempPath(), "xpad-themes-" + Guid.NewGuid().ToString("N"));
@@ -176,6 +224,7 @@ public class CustomThemeStoreTests
 
         public void Dispose()
         {
+            Store.Dispose();
             try { Directory.Delete(Root, recursive: true); } catch { /* best-effort */ }
         }
     }

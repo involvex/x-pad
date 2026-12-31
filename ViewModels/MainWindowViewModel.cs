@@ -261,6 +261,7 @@ public partial class MainWindowViewModel : ViewModelBase
         RefreshRecentFiles();
         RefreshFavoriteFiles();
         RefreshCustomThemes();
+        EditorThemeService.Store.Changed += OnCustomThemeLibraryChanged;
 
         EditorThemeService.ApplyAppTheme(_settingsService.Current.Theme);
         PersistResolvedTheme();
@@ -500,6 +501,21 @@ public partial class MainWindowViewModel : ViewModelBase
         }
 
         OnPropertyChanged(nameof(HasCustomThemes));
+    }
+
+    private void OnCustomThemeLibraryChanged(object? sender, EventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            RefreshCustomThemes();
+            if (!ThemeIds.TryGetCustomId(Theme, out _))
+                return;
+
+            // Deleted or replaced library files: re-apply so a missing custom
+            // theme falls back to Dark instead of leaving a dangling Custom:<id>.
+            EditorThemeService.ApplyAppTheme(Theme);
+            PersistResolvedTheme();
+        });
     }
 
     private void PersistResolvedTheme()

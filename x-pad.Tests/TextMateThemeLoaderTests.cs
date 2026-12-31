@@ -286,12 +286,81 @@ public class TextMateThemeLoaderTests
             var huge = Path.Combine(dir, "huge.json");
             File.WriteAllBytes(huge, Encoding.UTF8.GetBytes(new string('a', TextMateThemeLoader.MaxThemeBytes + 1)));
             Assert.Throws<InvalidDataException>(() => TextMateThemeLoader.Load(huge));
+
+            var malformedBinary = Path.Combine(dir, "broken.tmTheme");
+            File.WriteAllBytes(malformedBinary, Encoding.ASCII.GetBytes("bplist00xxxx"));
+            Assert.Throws<InvalidDataException>(() => TextMateThemeLoader.Load(malformedBinary));
         }
         finally
         {
             try { Directory.Delete(dir, recursive: true); } catch { /* best-effort */ }
         }
     }
+
+    [Fact]
+    public void Load_binary_tmTheme_matches_xml_twin()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "xpad-theme-bplist-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            var xmlPath = Path.Combine(dir, "twin.tmTheme");
+            File.WriteAllText(xmlPath, BinaryTwinXml);
+            var binaryPath = Path.Combine(dir, "binary.tmTheme");
+            File.WriteAllBytes(binaryPath, Convert.FromBase64String(BinaryTwinBase64));
+
+            var xml = TextMateThemeLoader.Load(xmlPath);
+            var binary = TextMateThemeLoader.Load(binaryPath);
+            Assert.Equal(xml.Name, binary.Name);
+            Assert.Equal(xml.BackgroundHex, binary.BackgroundHex);
+            Assert.Equal(xml.ForegroundHex, binary.ForegroundHex);
+            Assert.Equal(xml.IsDark, binary.IsDark);
+            Assert.Equal(xml.RawTheme.GetSettings()!.Count, binary.RawTheme.GetSettings()!.Count);
+            Assert.Equal("Fixture Dark", binary.Name);
+            Assert.Equal("#1E1E1E", binary.BackgroundHex);
+            Assert.Equal("#D4D4D4", binary.ForegroundHex);
+            Assert.True(binary.IsDark);
+        }
+        finally
+        {
+            try { Directory.Delete(dir, recursive: true); } catch { /* best-effort */ }
+        }
+    }
+
+    private const string BinaryTwinXml = """
+        <?xml version="1.0" encoding="UTF-8"?>
+        <plist version="1.0">
+        <dict>
+        	<key>name</key>
+        	<string>Fixture Dark</string>
+        	<key>settings</key>
+        	<array>
+        		<dict>
+        			<key>settings</key>
+        			<dict>
+        				<key>background</key>
+        				<string>#1E1E1E</string>
+        				<key>foreground</key>
+        				<string>#D4D4D4</string>
+        			</dict>
+        		</dict>
+        		<dict>
+        			<key>scope</key>
+        			<string>comment</string>
+        			<key>settings</key>
+        			<dict>
+        				<key>foreground</key>
+        				<string>#6A9955</string>
+        			</dict>
+        		</dict>
+        	</array>
+        </dict>
+        </plist>
+        """;
+
+    // Python plistlib binary encoding of BinaryTwinXml.
+    private const string BinaryTwinBase64 =
+        "YnBsaXN0MDDSAQIDBFRuYW1lWHNldHRpbmdzXEZpeHR1cmUgRGFya6IFC9ECBtIHCAkKWmJhY2tncm91bmRaZm9yZWdyb3VuZFcjMUUxRTFFVyNENEQ0RDTSDAINDlVzY29wZVdjb21tZW500QgPVyM2QTk5NTUIDRIbKCsuMz5JUVleZGxvAAAAAAAAAQEAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAHc=";
 
     private static bool ScopeContains(object? scope, string value)
     {

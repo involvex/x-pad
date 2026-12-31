@@ -35,8 +35,10 @@ Documentation site: <https://involvex.github.io/x-pad/>.
   (`Ctrl+Shift+T`), new window (`Ctrl+Shift+N`); session restore of files,
   caret positions, and unsaved buffers; crash recovery snapshots.
 - **Syntax & themes** — TextMate highlighting; Dark / Light / System /
-  Monokai / Hacker / AMOLED / GitHub themes; import `.tmTheme` or VS Code
-  JSON themes (`include` files and `semanticTokenColors` resolved on load).
+  Monokai / Hacker / AMOLED / GitHub themes; import XML or binary `.tmTheme`
+  or VS Code JSON themes (`include` files and `semanticTokenColors` resolved
+  on load). Files dropped into the `themes/` library appear in View → Theme
+  without restarting.
 - **Finding** — find/replace in buffer, in selection (`Alt+L`), in open tabs
   (`Ctrl+Shift+F`), and in folders (`Ctrl+Shift+H`); find next/previous of
   selection (`Ctrl+F3`); case / whole-word / regex throughout.
