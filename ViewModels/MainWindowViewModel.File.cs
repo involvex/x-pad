@@ -526,6 +526,20 @@ public partial class MainWindowViewModel
                 if (reopened != null && !reopened.IsPinned)
                     PinTab(reopened);
             }
+
+            if (snap.IsSplit)
+            {
+                var reopenedSplit = Tabs.FirstOrDefault(t =>
+                    t.FilePath != null &&
+                    string.Equals(t.FilePath, snap.FilePath, StringComparison.OrdinalIgnoreCase));
+                if (reopenedSplit != null)
+                {
+                    reopenedSplit.Split.SyncScroll = snap.SyncScroll;
+                    reopenedSplit.Split.SyncCursor = snap.SyncCursor;
+                    reopenedSplit.Split.SplitVertical = snap.SplitVertical;
+                    reopenedSplit.Split.IsSplit = true;
+                }
+            }
             StatusText = $"Reopened {Path.GetFileName(snap.FilePath)}";
             return;
         }
@@ -568,6 +582,10 @@ public partial class MainWindowViewModel
             snap.EncodingName,
             snap.InsertSpaces);
         tab.IsPinned = snap.IsPinned;
+        tab.Split.SyncScroll = snap.SyncScroll;
+        tab.Split.SyncCursor = snap.SyncCursor;
+        tab.Split.SplitVertical = snap.SplitVertical;
+        tab.Split.IsSplit = snap.IsSplit;
 
         InsertTabOrdered(tab);
         SelectedTab = tab;
@@ -595,7 +613,11 @@ public partial class MainWindowViewModel
             InsertSpaces = tab.InsertSpaces,
             Line = Math.Max(1, tab.LineNumber),
             Column = Math.Max(1, tab.ColumnNumber),
-            IsPinned = tab.IsPinned
+            IsPinned = tab.IsPinned,
+            IsSplit = tab.IsSplit,
+            SplitVertical = tab.SplitVertical,
+            SyncScroll = tab.Split.SyncScroll,
+            SyncCursor = tab.Split.SyncCursor
         });
 
         while (_closedTabs.Count > MaxClosedTabs)

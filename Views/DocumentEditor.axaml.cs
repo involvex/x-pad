@@ -93,6 +93,11 @@ public partial class DocumentEditor : UserControl
     private OpenAiChatClient? _aiClient;
     private DateTime _aiRateLimitedUntilUtc = DateTime.MinValue;
     private DispatcherTimer? _aiIdleTimer;
+    private bool _syncingSplitView;
+    private MenuItem? _closeSplitMenuItem;
+
+    /// <summary>Raised when keyboard focus moves to a split pane (FEAT-010).</summary>
+    public event EventHandler<SplitPane>? SplitPaneActivated;
 
     public DocumentEditor()
     {
@@ -670,7 +675,56 @@ public partial class DocumentEditor : UserControl
             if (window?.DataContext is MainWindowViewModel vm)
                 vm.StatusText = string.IsNullOrEmpty(err) ? "Search Web failed" : err;
         }));
+        menu.Items.Add(new Separator());
+        _closeSplitMenuItem = CreateEditorMenuItem("Close Split _View", (_, _) => CloseSplitView());
+        menu.Items.Add(_closeSplitMenuItem);
         editor.ContextMenu = menu;
+    }
+
+    private void InstallSecondaryContextMenu(TextEditor editor)
+    {
+        var menu = new ContextMenu();
+        menu.Items.Add(CreateEditorMenuItem("Cu_t", (_, _) => editor.Cut()));
+        menu.Items.Add(CreateEditorMenuItem("_Copy", (_, _) => editor.Copy()));
+        menu.Items.Add(CreateEditorMenuItem("_Paste", (_, _) => editor.Paste()));
+        menu.Items.Add(CreateEditorMenuItem("_Delete", (_, _) =>
+        {
+            if (editor.SelectionLength > 0)
+                editor.Document?.Remove(editor.SelectionStart, editor.SelectionLength);
+        }));
+        menu.Items.Add(CreateEditorMenuItem("Select _All", (_, _) => editor.SelectAll()));
+        menu.Items.Add(new Separator());
+        menu.Items.Add(CreateEditorMenuItem("Close Split _View", (_, _) => CloseSplitView()));
+        editor.ContextMenu = menu;
+    }
+
+    /// <summary>Closes the secondary pane only; the shared buffer and undo stack are preserved.</summary>
+    private void CloseSplitView()
+    {
+        if (_document?.Split.CloseSecondary() != true)
+            return;
+
+        var window = this.FindAncestorOfType<MainWindow>();
+        if (window?.DataContext is MainWindowViewModel vm)
+            vm.StatusText = "Split: Off";
+    }
+
+    public void FocusPrimaryPane() => _editor?.TextArea.Focus();
+
+    public void FocusSecondaryPane()
+    {
+        if (_document?.IsSplit != true)
+            return;
+        _editorSecondary?.TextArea.Focus();
+    }
+
+    private void ActivateSplitPane(SplitPane pane)
+    {
+        if (_document == null || _document.Split.ActivePane == pane)
+            return;
+
+        _document.Split.FocusPane(pane);
+        SplitPaneActivated?.Invoke(this, pane);
     }
 
     private static MenuItem CreateEditorMenuItem(string header, EventHandler<RoutedEventArgs> onClick)
@@ -698,7 +752,11 @@ public partial class DocumentEditor : UserControl
     {
         EditorThemeService.ThemeChanged -= OnThemeChanged;
         if (_document != null)
+        {
             _document.PropertyChanged -= OnDocumentPropertyChanged;
+            _document.Split.PropertyChanged -= OnSplitPropertyChanged;
+        }
+
         if (_settings != null)
             _settings.Changed -= OnSettingsChanged;
         if (_lsp != null)
@@ -730,11 +788,17 @@ public partial class DocumentEditor : UserControl
     private void OnDataContextChanged(object? sender, EventArgs e)
     {
         if (_document != null)
+        {
             _document.PropertyChanged -= OnDocumentPropertyChanged;
+            _document.Split.PropertyChanged -= OnSplitPropertyChanged;
+        }
 
         _document = DataContext as DocumentViewModel;
         if (_document != null)
+        {
             _document.PropertyChanged += OnDocumentPropertyChanged;
+            _document.Split.PropertyChanged += OnSplitPropertyChanged;
+        }
 
         if (_initialized)
             BindDocument();
@@ -781,7 +845,11 @@ public partial class DocumentEditor : UserControl
             ConfigureEditorChrome(_editorSecondary);
 
         InstallEditorContextMenu(_editor);
+        if (_editorSecondary != null)
+            InstallSecondaryContextMenu(_editorSecondary);
         _editor.TextArea.RightClickMovesCaret = true;
+        _editor.GotFocus += (_, _) => ActivateSplitPane(SplitPane.Primary);
+        _editorSecondary?.GotFocus += (_, _) => ActivateSplitPane(SplitPane.Secondary);
 
         _editor.TextArea.Caret.PositionChanged += OnCaretPositionChanged;
         _editor.TextArea.TextEntering += OnTextEntering;
@@ -794,6 +862,12 @@ public partial class DocumentEditor : UserControl
         _editor.PointerMoved += OnEditorPointerMoved;
         _editor.PointerExited += OnEditorPointerExited;
         _editor.DocumentChanged += OnEditorDocumentChanged;
+        if (_editorSecondary != null)
+        {
+            _editorSecondary.TextArea.Caret.PositionChanged += OnSecondaryCaretPositionChanged;
+            _editorSecondary.TextArea.TextView.ScrollOffsetChanged += OnSecondaryScrollOffsetChanged;
+        }
+
         if (GhostToolbar != null)
             GhostToolbar.PointerPressed += OnGhostToolbarPointerPressed;
 
@@ -984,7 +1058,16 @@ public partial class DocumentEditor : UserControl
             secondaryColumn = Math.Max(1, secondaryCaret.Column);
             secondaryVertical = secondaryScroll.Y;
             secondaryHorizontal = secondaryScroll.X;
+            _syncingSplitView = true;
+            _document.Split.CaptureSecondaryView(
+                secondaryLine.Value, secondaryColumn.Value,
+                secondaryVertical.Value, secondaryHorizontal.Value);
         }
+
+        _syncingSplitView = true;
+        _document?.Split.CapturePrimaryView(
+            Math.Max(1, caret.Line), Math.Max(1, caret.Column), scroll.Y, scroll.X);
+        _syncingSplitView = false;
 
         return new EditorViewState
         {
@@ -1010,6 +1093,21 @@ public partial class DocumentEditor : UserControl
             state.SecondaryHorizontalOffset is double h)
         {
             RestoreEditorView(_editorSecondary, line, column, v, h);
+        }
+
+        if (_document != null)
+        {
+            _syncingSplitView = true;
+            _document.Split.CapturePrimaryView(
+                state.PrimaryLine, state.PrimaryColumn,
+                state.PrimaryVerticalOffset, state.PrimaryHorizontalOffset);
+            if (state.SecondaryLine is int sl && state.SecondaryColumn is int sc &&
+                state.SecondaryVerticalOffset is double sv && state.SecondaryHorizontalOffset is double sh)
+            {
+                _document.Split.CaptureSecondaryView(sl, sc, sv, sh);
+            }
+
+            _syncingSplitView = false;
         }
 
         UpdateCaretStatus();
@@ -1307,6 +1405,137 @@ public partial class DocumentEditor : UserControl
             ApplySettings();
     }
 
+    private void OnSplitPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        var split = _document?.Split;
+        if (split == null)
+            return;
+
+        switch (e.PropertyName)
+        {
+            case nameof(SplitDocumentViewModel.IsSplit):
+            case nameof(SplitDocumentViewModel.Orientation):
+            case nameof(SplitDocumentViewModel.SplitVertical):
+                ApplySplitLayout();
+                break;
+            case nameof(SplitDocumentViewModel.SyncScroll):
+                if (split.SyncScroll && split.IsSplit)
+                    SynchronizeSplitScrollFromPrimary();
+                break;
+            case nameof(SplitDocumentViewModel.SyncCursor):
+                if (split.SyncCursor && split.IsSplit)
+                    SynchronizeSplitCursorFromPrimary();
+                break;
+            case nameof(SplitDocumentViewModel.SecondaryLine):
+            case nameof(SplitDocumentViewModel.SecondaryColumn):
+                if (split.SyncCursor)
+                    ApplyEditorCaret(_editorSecondary, split.SecondaryLine, split.SecondaryColumn);
+                break;
+            case nameof(SplitDocumentViewModel.SecondaryVerticalOffset):
+            case nameof(SplitDocumentViewModel.SecondaryHorizontalOffset):
+                if (split.SyncScroll)
+                    ApplyEditorScroll(_editorSecondary, split.SecondaryVerticalOffset, split.SecondaryHorizontalOffset);
+                break;
+            case nameof(SplitDocumentViewModel.PrimaryLine):
+            case nameof(SplitDocumentViewModel.PrimaryColumn):
+                ApplyEditorCaret(_editor, split.PrimaryLine, split.PrimaryColumn);
+                break;
+            case nameof(SplitDocumentViewModel.PrimaryVerticalOffset):
+            case nameof(SplitDocumentViewModel.PrimaryHorizontalOffset):
+                ApplyEditorScroll(_editor, split.PrimaryVerticalOffset, split.PrimaryHorizontalOffset);
+                break;
+        }
+    }
+
+    private void SynchronizeSplitScrollFromPrimary()
+    {
+        if (_editor == null || _document == null)
+            return;
+
+        var offset = _editor.TextArea.TextView.ScrollOffset;
+        _document.Split.SynchronizeScroll(SplitPane.Primary, offset.Y, offset.X);
+    }
+
+    private void SynchronizeSplitCursorFromPrimary()
+    {
+        if (_editor == null || _document == null)
+            return;
+
+        var caret = _editor.TextArea.Caret;
+        _document.Split.SynchronizeCursor(SplitPane.Primary, caret.Line, caret.Column);
+    }
+
+    private void CaptureSecondaryViewFromEditor()
+    {
+        var split = _document?.Split;
+        if (split == null || _editorSecondary?.Document == null || _editorSecondary.TextArea.Caret == null)
+            return;
+
+        var caret = _editorSecondary.TextArea.Caret;
+        var scroll = _editorSecondary.TextArea.TextView.ScrollOffset;
+        split.CaptureSecondaryView(caret.Line, caret.Column, scroll.Y, scroll.X);
+    }
+
+    private void OnSecondaryCaretPositionChanged(object? sender, EventArgs e)
+    {
+        if (_syncingSplitView || _editorSecondary?.Document == null || _document == null)
+            return;
+
+        var caret = _editorSecondary.TextArea.Caret;
+        var scroll = _editorSecondary.TextArea.TextView.ScrollOffset;
+        _document.Split.CaptureSecondaryView(caret.Line, caret.Column, scroll.Y, scroll.X);
+        _document.Split.SynchronizeCursor(SplitPane.Secondary, caret.Line, caret.Column);
+    }
+
+    private void OnSecondaryScrollOffsetChanged(object? sender, EventArgs e)
+    {
+        if (_syncingSplitView || _editorSecondary?.Document == null || _document == null)
+            return;
+
+        var offset = _editorSecondary.TextArea.TextView.ScrollOffset;
+        _document.Split.SynchronizeScroll(SplitPane.Secondary, offset.Y, offset.X);
+    }
+
+    private void ApplyEditorCaret(TextEditor? editor, int line, int column)
+    {
+        if (_syncingSplitView || editor?.Document == null)
+            return;
+
+        line = Math.Clamp(line, 1, editor.Document.LineCount);
+        var docLine = editor.Document.GetLineByNumber(line);
+        column = Math.Clamp(column, 1, docLine.Length + 1);
+        var target = editor.Document.GetOffset(line, column);
+        if (editor.CaretOffset == target)
+            return;
+
+        _syncingSplitView = true;
+        try
+        {
+            editor.CaretOffset = target;
+        }
+        finally
+        {
+            _syncingSplitView = false;
+        }
+    }
+
+    private void ApplyEditorScroll(TextEditor? editor, double verticalOffset, double horizontalOffset)
+    {
+        if (_syncingSplitView || editor?.Document == null)
+            return;
+
+        _syncingSplitView = true;
+        try
+        {
+            editor.ScrollToVerticalOffset(verticalOffset);
+            editor.ScrollToHorizontalOffset(horizontalOffset);
+        }
+        finally
+        {
+            _syncingSplitView = false;
+        }
+    }
+
     private void ApplySplitLayout()
     {
         if (_document == null || _editor == null || _editorSecondary == null ||
@@ -1314,11 +1543,15 @@ public partial class DocumentEditor : UserControl
             _secondaryColumn == null || _secondaryRow == null)
             return;
 
-        var split = _document.IsSplit;
-        var vertical = _document.SplitVertical;
+        var split = _document.Split;
+        var isSplit = split.IsSplit;
+        var vertical = split.SplitVertical;
+        if (_closeSplitMenuItem != null)
+            _closeSplitMenuItem.IsEnabled = isSplit;
 
-        if (!split)
+        if (!isSplit)
         {
+            CaptureSecondaryViewFromEditor();
             _editorSecondary.IsVisible = false;
             _verticalSplitter.IsVisible = false;
             _horizontalSplitter.IsVisible = false;
@@ -2195,6 +2428,11 @@ public partial class DocumentEditor : UserControl
     {
         _selectionRangeHistory.Clear();
         UpdateCaretStatus();
+        if (!_syncingSplitView && _editor != null && _document != null)
+        {
+            var caret = _editor.TextArea.Caret;
+            _document.Split.SynchronizeCursor(SplitPane.Primary, caret.Line, caret.Column);
+        }
         _occurrences?.OnCaretMoved();
         if (!_pointerPressPending && !_altClickPending)
             _multiCaret?.OnCaretMoved();
@@ -2893,8 +3131,15 @@ public partial class DocumentEditor : UserControl
         _ghostScrollHooked = false;
     }
 
-    private void OnGhostScrollOffsetChanged(object? sender, EventArgs e) =>
+    private void OnGhostScrollOffsetChanged(object? sender, EventArgs e)
+    {
         UpdateGhostOverlayPosition();
+        if (_syncingSplitView || _editor == null || _document == null)
+            return;
+
+        var offset = _editor.TextArea.TextView.ScrollOffset;
+        _document.Split.SynchronizeScroll(SplitPane.Primary, offset.Y, offset.X);
+    }
 
     private void ClearGhostSuggestion(bool clearStatus = false, bool restoreAcceptsTabImmediately = true)
     {

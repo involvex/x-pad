@@ -8,7 +8,6 @@
 - [ ] FEAT-017 English/German localization
 - [ ] FEAT-019 accessibility pass
 - [ ] FEAT-014 AI chat sidebar with diff-based accept/reject
-- [ ] FEAT-010 split editor
 - [ ] FEAT-020 minimap / sticky scroll / breadcrumbs
 - [ ] FEAT-012 macros
 - [ ] FEAT-015 spell checking
@@ -18,6 +17,7 @@
 - [ ] Share imported TextMate themes: free announcement draft in SHARE.md
 
 ## Done
+- [x] FEAT-010 split editor (shared `TextDocument` across both panes via `SplitDocumentViewModel`; vertical/horizontal, optional sync scroll/cursor, close pane keeps buffer + undo; `Ctrl+Alt+V/H/W`)
 - [x] FEAT-013 custom themes / import TextMate themes (.tmTheme + VS Code JSON; persistent `themes/` library; View → Theme and Preferences → Appearance)
 - [x] FEAT-013 follow-ups: theme `include` files and `semanticTokenColors` (relative includes flattened on import; semantic colors mapped to TextMate scopes; failures fall back to the original file)
 - [x] FEAT-013 follow-ups: binary `.tmTheme` import (`bplist00` converted to JSON) and live watch of the `themes/` library (View → Theme refreshes; missing active custom theme falls back to Dark)

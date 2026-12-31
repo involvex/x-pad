@@ -127,6 +127,8 @@
                                  Grid.Column="2"
                                  ShowLineNumbers="True"
                                  IsVisible="False"
+                                 AutomationProperties.Name="Secondary split view"
+                                 ToolTip.Tip="Secondary split pane — same document as the primary pane"
                                  FontSize="{Binding FontSize}"
                                  HorizontalScrollBarVisibility="Auto"
                                  VerticalScrollBarVisibility="Auto"

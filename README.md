@@ -34,6 +34,10 @@ Documentation site: <https://involvex.github.io/x-pad/>.
 - **Tabs & session** — dirty close prompts, pinned tabs, reopen closed tabs
   (`Ctrl+Shift+T`), new window (`Ctrl+Shift+N`); session restore of files,
   caret positions, and unsaved buffers; crash recovery snapshots.
+- **Split editor** — vertical (`Ctrl+Alt+V`) or horizontal (`Ctrl+Alt+H`) split
+  of the active tab; both panes share one buffer (edits, dirty state, and undo
+  are shared, closing a pane keeps everything); optional sync scroll
+  (`Ctrl+Alt+,`) and sync cursor (`Ctrl+Alt+.`); close split `Ctrl+Alt+W`.
 - **Syntax & themes** — TextMate highlighting; Dark / Light / System /
   Monokai / Hacker / AMOLED / GitHub themes; import XML or binary `.tmTheme`
   or VS Code JSON themes (`include` files and `semanticTokenColors` resolved

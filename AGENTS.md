@@ -120,6 +120,7 @@ PowerShell scripts live in `scripts/`: `publish-win-x64.ps1`,
 - Dock.Avalonia shell: `DockControl` in `MainWindow`, explorer/terminal/Problems/AI-debug tools under `ViewModels/Dock/`, `DockLayoutSanitizer` strips saved documents on load
 - Settings / Preferences sidebar (`settings.json` via `AppPaths`) — Editor / Saving / Appearance / Formatter / LSP / AI / Shortcuts / Updates (`KeyBindings` overrides)
 - View menu: checkable toggles, grouped Split / Zoom / Tabs / Folding / Bookmarks / Theme; Encoding under File; Edit → Transform submenu
+- Split editor (`FEAT-010`): `SplitDocumentViewModel` per tab (`Tab.Split`), both panes share the tab's `TextDocument`; vertical/horizontal (`Ctrl+Alt+V/H`), close pane `Ctrl+Alt+W` keeps buffer + undo, optional sync scroll/cursor (`Ctrl+Alt+,/./`), focus panes `Ctrl+Alt+Left/Right`; split + sync state round-trips in session and closed-tab snapshots; legacy `DocumentViewModel.IsSplit/SplitVertical` forward to `Split`
 - GitHub Releases updater (`Help → Check for Updates`, optional startup check); publish writes `xpad.install.json` for asset matching; MSIX/Store installs skip GitHub updates (`PackageIdentity`)
 - Windows single-instance + named-pipe file handoff; CLI open-or-create paths (`xpad --help`)
 - `package.json` + `scripts/xpad.js` for `bun link` → Release `xpad.exe`

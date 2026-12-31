@@ -209,17 +209,8 @@ public partial class MainWindowViewModel
     private void ToggleSplitVertical()
     {
         if (SelectedTab == null) return;
-        if (SelectedTab.IsSplit && SelectedTab.SplitVertical)
-        {
-            SelectedTab.IsSplit = false;
-            StatusText = "Split: Off";
-            NotifySplitProperties();
-            return;
-        }
-
-        SelectedTab.SplitVertical = true;
-        SelectedTab.IsSplit = true;
-        StatusText = "Split: Vertical";
+        SelectedTab.Split.ToggleVertical();
+        StatusText = SelectedTab.IsSplit ? "Split: Vertical" : "Split: Off";
         NotifySplitProperties();
     }
 
@@ -227,18 +218,61 @@ public partial class MainWindowViewModel
     private void ToggleSplitHorizontal()
     {
         if (SelectedTab == null) return;
-        if (SelectedTab.IsSplit && !SelectedTab.SplitVertical)
-        {
-            SelectedTab.IsSplit = false;
-            StatusText = "Split: Off";
-            NotifySplitProperties();
-            return;
-        }
-
-        SelectedTab.SplitVertical = false;
-        SelectedTab.IsSplit = true;
-        StatusText = "Split: Horizontal";
+        SelectedTab.Split.ToggleHorizontal();
+        StatusText = SelectedTab.IsSplit ? "Split: Horizontal" : "Split: Off";
         NotifySplitProperties();
+    }
+
+    /// <summary>Closes the secondary split pane only; buffer, dirty state, and undo are preserved.</summary>
+    [RelayCommand]
+    private void CloseSplitEditor()
+    {
+        if (SelectedTab is not { IsSplit: true } tab)
+            return;
+
+        tab.Split.ClosePane(tab.Split.ActivePane);
+        StatusText = "Split: Off";
+        NotifySplitProperties();
+    }
+
+    [RelayCommand]
+    private void ToggleSplitSyncScroll()
+    {
+        if (SelectedTab == null) return;
+        SelectedTab.Split.SyncScroll = !SelectedTab.Split.SyncScroll;
+        StatusText = SelectedTab.Split.SyncScroll
+            ? "Split sync scroll: On"
+            : "Split sync scroll: Off";
+        NotifySplitProperties();
+    }
+
+    [RelayCommand]
+    private void ToggleSplitSyncCursor()
+    {
+        if (SelectedTab == null) return;
+        SelectedTab.Split.SyncCursor = !SelectedTab.Split.SyncCursor;
+        StatusText = SelectedTab.Split.SyncCursor
+            ? "Split sync cursor: On"
+            : "Split sync cursor: Off";
+        NotifySplitProperties();
+    }
+
+    [RelayCommand]
+    private void FocusPrimarySplitPane()
+    {
+        if (SelectedTab == null) return;
+        SelectedTab.Split.FocusPane(SplitPane.Primary);
+        GetSelectedEditor()?.FocusPrimaryPane();
+    }
+
+    [RelayCommand]
+    private void FocusSecondarySplitPane()
+    {
+        if (SelectedTab == null) return;
+        if (!SelectedTab.IsSplit)
+            return;
+        SelectedTab.Split.FocusPane(SplitPane.Secondary);
+        GetSelectedEditor()?.FocusSecondaryPane();
     }
 
     [RelayCommand]
