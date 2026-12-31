@@ -45,7 +45,7 @@ Unpackaged builds then keep everything in that folder instead of
 | `session.json`  | Last open tabs, caret positions, unsaved buffer text              |
 | `layout.json`   | Dock splitter positions and tool-panel visibility                 |
 | `recovery\`     | Crash snapshots of dirty/untitled buffers (cleared on clean exit) |
-| `themes\`       | Imported `.tmTheme` / VS Code JSON themes                         |
+| `themes\`       | Imported XML/binary `.tmTheme` / VS Code JSON themes              |
 | `crash.log`     | Log of unexpected UI exceptions                                   |
 
 Creating `XPad-data` does **not** copy existing `%APPDATA%\XPad\` files — a

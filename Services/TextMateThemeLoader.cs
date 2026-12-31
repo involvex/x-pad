@@ -45,8 +45,12 @@ public static class TextMateThemeLoader
         if (info.Length > MaxThemeBytes)
             throw new InvalidDataException("Theme file is larger than 2 MB.");
 
-        var text = File.ReadAllText(full);
+        var bytes = File.ReadAllBytes(full);
         var fallbackName = Path.GetFileNameWithoutExtension(full);
+        if (BinaryPlist.IsBinary(bytes))
+            return LoadText(BinaryPlist.ToJson(bytes), fallbackName);
+
+        var text = File.ReadAllText(full);
         if (TextMateThemeJson.LooksLikeJsonObject(text))
         {
             try
@@ -73,6 +77,10 @@ public static class TextMateThemeLoader
     public static string ReadLibraryJson(string path)
     {
         var full = Path.GetFullPath(path);
+        var bytes = File.ReadAllBytes(full);
+        if (BinaryPlist.IsBinary(bytes))
+            return BinaryPlist.ToJson(bytes);
+
         var text = File.ReadAllText(full);
         if (!TextMateThemeJson.LooksLikeJsonObject(text))
             return ConvertThemeTextToJson(text);
@@ -107,7 +115,7 @@ public static class TextMateThemeLoader
 
         var trimmed = text.TrimStart('\uFEFF', ' ', '\t', '\r', '\n');
         if (trimmed.StartsWith("bplist", StringComparison.Ordinal))
-            throw new InvalidDataException("Binary .tmTheme files are not supported. Export an XML or JSON theme.");
+            throw new InvalidDataException("Binary .tmTheme files cannot be loaded as text. Import the original file.");
 
         IRawTheme raw;
         try
@@ -151,6 +159,21 @@ public static class TextMateThemeLoader
     }
 
     public static bool RelativeIsDark(string backgroundHex) => RelativeLuminance(backgroundHex) < 0.5;
+
+    internal static bool IsBinaryThemeFile(string path)
+    {
+        try
+        {
+            using var stream = File.OpenRead(path);
+            Span<byte> header = stackalloc byte[8];
+            var read = stream.Read(header);
+            return BinaryPlist.IsBinary(header[..read]);
+        }
+        catch
+        {
+            return false;
+        }
+    }
 
     private static string PrepareJsonOrOriginal(string json)
     {

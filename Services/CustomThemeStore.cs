@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Threading;
 
 namespace x_pad.Services;
 
@@ -15,7 +16,7 @@ public sealed class CustomThemeInfo
 /// <summary>
 /// Persistent imported-theme library under <see cref="AppPaths.ThemesDirectory"/>.
 /// </summary>
-public sealed class CustomThemeStore
+public sealed class CustomThemeStore : IDisposable
 {
     private static readonly HashSet<string> AllowedExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -23,14 +24,25 @@ public sealed class CustomThemeStore
         ".json"
     };
 
+    private readonly object _watchGate = new();
+    private readonly Timer _debounce;
+    private FileSystemWatcher? _watcher;
+    private int _disposed;
+
     public CustomThemeStore(string? themesDirectory = null)
     {
         DirectoryPath = string.IsNullOrWhiteSpace(themesDirectory)
             ? AppPaths.ThemesDirectory
             : Path.GetFullPath(themesDirectory);
+
+        _debounce = new Timer(OnDebounceElapsed, null, Timeout.Infinite, Timeout.Infinite);
+        StartWatcher();
     }
 
     public string DirectoryPath { get; }
+
+    /// <summary>Raised after a debounced change under <see cref="DirectoryPath"/>.</summary>
+    public event EventHandler? Changed;
 
     public IReadOnlyList<CustomThemeInfo> List()
     {
@@ -89,7 +101,8 @@ public sealed class CustomThemeStore
             baseId = "theme";
 
         var id = AllocateId(baseId);
-        if (string.Equals(ext, ".json", StringComparison.OrdinalIgnoreCase))
+        if (string.Equals(ext, ".json", StringComparison.OrdinalIgnoreCase) ||
+            TextMateThemeLoader.IsBinaryThemeFile(sourcePath))
         {
             var destJson = Path.Combine(DirectoryPath, id + ".json");
             File.WriteAllText(destJson, TextMateThemeLoader.ReadLibraryJson(sourcePath));
@@ -179,6 +192,105 @@ public sealed class CustomThemeStore
         if (id.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
             return false;
         return true;
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) != 0)
+            return;
+
+        lock (_watchGate)
+        {
+            StopWatcher();
+            _debounce.Dispose();
+        }
+    }
+
+    private void StartWatcher()
+    {
+        try
+        {
+            Directory.CreateDirectory(DirectoryPath);
+            var watcher = new FileSystemWatcher(DirectoryPath)
+            {
+                NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite | NotifyFilters.Size,
+                IncludeSubdirectories = false,
+                EnableRaisingEvents = true
+            };
+            watcher.Created += OnWatcherEvent;
+            watcher.Changed += OnWatcherEvent;
+            watcher.Deleted += OnWatcherEvent;
+            watcher.Renamed += OnWatcherRenamed;
+            watcher.Error += OnWatcherError;
+            _watcher = watcher;
+        }
+        catch
+        {
+            // Some folders cannot be watched (permissions, missing parent). Listing still works.
+        }
+    }
+
+    private void StopWatcher()
+    {
+        if (_watcher == null)
+            return;
+
+        _watcher.EnableRaisingEvents = false;
+        _watcher.Created -= OnWatcherEvent;
+        _watcher.Changed -= OnWatcherEvent;
+        _watcher.Deleted -= OnWatcherEvent;
+        _watcher.Renamed -= OnWatcherRenamed;
+        _watcher.Error -= OnWatcherError;
+        _watcher.Dispose();
+        _watcher = null;
+    }
+
+    private void OnWatcherRenamed(object sender, RenamedEventArgs e)
+    {
+        if (IsThemePath(e.FullPath) || IsThemePath(e.OldFullPath))
+            ScheduleChanged();
+    }
+
+    private void OnWatcherEvent(object sender, FileSystemEventArgs e)
+    {
+        if (IsThemePath(e.FullPath))
+            ScheduleChanged();
+    }
+
+    private void OnWatcherError(object sender, ErrorEventArgs e)
+    {
+        // Buffer overflow or handle loss: rescan rather than dropping the library.
+        ScheduleChanged();
+    }
+
+    private void ScheduleChanged()
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+            return;
+
+        try
+        {
+            _debounce.Change(300, Timeout.Infinite);
+        }
+        catch (ObjectDisposedException)
+        {
+            // Store is shutting down.
+        }
+    }
+
+    private void OnDebounceElapsed(object? state)
+    {
+        if (Volatile.Read(ref _disposed) != 0)
+            return;
+
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    private static bool IsThemePath(string? path)
+    {
+        if (string.IsNullOrWhiteSpace(path))
+            return false;
+        return AllowedExtensions.Contains(Path.GetExtension(path));
     }
 
     private string AllocateId(string baseId)

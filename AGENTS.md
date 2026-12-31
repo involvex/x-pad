@@ -126,7 +126,7 @@ PowerShell scripts live in `scripts/`: `publish-win-x64.ps1`,
 - Copy full path / Reveal in Explorer; status bar shows file path
 - Tools: SendTo shortcut + per-user Open With (common text/code types)
 - Reload from disk (prompts when dirty)
-- Themes: Dark / Light / System / Monokai / Hacker / AMOLED / GitHub (TextMate + editor surface); import `.tmTheme` or VS Code JSON via View → Theme or Preferences → Appearance (copied to `themes/` under `AppPaths`; JSON `include` files flattened on import; `semanticTokenColors` mapped onto TextMate scopes)
+- Themes: Dark / Light / System / Monokai / Hacker / AMOLED / GitHub (TextMate + editor surface); import XML/binary `.tmTheme` or VS Code JSON via View → Theme or Preferences → Appearance (copied to `themes/` under `AppPaths`; binary plists stored as JSON; JSON `include` files flattened on import; `semanticTokenColors` mapped onto TextMate scopes; `themes/` is watched so dropped files refresh View → Theme)
 - Minimize to tray (pref) with Recent submenu; editor context menu (invert select, Search Web)
 - Tab Open With (VS Code / Cursor / Windows Terminal); Favorites (File → Add/Open + tab context); double-click empty tab strip for a new blank tab; Export as PDF; embedded ConPTY terminal (Ctrl+`)
 
