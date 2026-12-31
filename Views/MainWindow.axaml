@@ -232,11 +232,34 @@
                     <MenuItem Header="_Vertical"
                              ToggleType="CheckBox"
                              IsChecked="{Binding IsSplitVerticalActive, Mode=OneWay}"
-                             Command="{Binding ToggleSplitVerticalCommand}" />
+                             Command="{Binding ToggleSplitVerticalCommand}"
+                             InputGesture="Ctrl+Alt+V" />
                     <MenuItem Header="_Horizontal"
                              ToggleType="CheckBox"
                              IsChecked="{Binding IsSplitHorizontalActive, Mode=OneWay}"
-                             Command="{Binding ToggleSplitHorizontalCommand}" />
+                             Command="{Binding ToggleSplitHorizontalCommand}"
+                             InputGesture="Ctrl+Alt+H" />
+                    <MenuItem Header="_Close Split Editor"
+                             Command="{Binding CloseSplitEditorCommand}"
+                             InputGesture="Ctrl+Alt+W" />
+                    <Separator />
+                    <MenuItem Header="Sync _Scroll"
+                             ToggleType="CheckBox"
+                             IsChecked="{Binding IsSplitSyncScrollActive, Mode=OneWay}"
+                             Command="{Binding ToggleSplitSyncScrollCommand}"
+                             InputGesture="Ctrl+Alt+OemComma" />
+                    <MenuItem Header="Sync _Cursor"
+                             ToggleType="CheckBox"
+                             IsChecked="{Binding IsSplitSyncCursorActive, Mode=OneWay}"
+                             Command="{Binding ToggleSplitSyncCursorCommand}"
+                             InputGesture="Ctrl+Alt+OemPeriod" />
+                    <Separator />
+                    <MenuItem Header="Focus _Primary Pane"
+                             Command="{Binding FocusPrimarySplitPaneCommand}"
+                             InputGesture="Ctrl+Alt+Left" />
+                    <MenuItem Header="Focus _Secondary Pane"
+                             Command="{Binding FocusSecondarySplitPaneCommand}"
+                             InputGesture="Ctrl+Alt+Right" />
                 </MenuItem>
                 <MenuItem Header="_Zoom">
                     <MenuItem Header="Zoom _In" Command="{Binding ZoomInCommand}" InputGesture="Ctrl+OemPlus" />

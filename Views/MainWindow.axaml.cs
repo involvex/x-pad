@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
@@ -16,6 +17,7 @@ public partial class MainWindow : Window
     private bool _forceClose;
     private bool _trayHideInProgress;
     private bool _fileTreeWired;
+    private readonly HashSet<DocumentEditor> _splitWiredEditors = [];
 
     public MainWindow()
     {
@@ -137,7 +139,26 @@ public partial class MainWindow : Window
             return;
 
         foreach (var editor in this.GetVisualDescendants().OfType<DocumentEditor>())
+        {
             editor.ConfigureServices(vm.Settings, vm.Lsp);
+            WireSplitPaneStatus(editor, vm);
+        }
+    }
+
+    private void WireSplitPaneStatus(DocumentEditor editor, MainWindowViewModel vm)
+    {
+        if (!_splitWiredEditors.Add(editor))
+            return;
+
+        editor.SplitPaneActivated += (_, pane) =>
+        {
+            if (ReferenceEquals(vm.SelectedTab, editor.DataContext as DocumentViewModel))
+            {
+                vm.StatusText = pane == SplitPane.Secondary
+                    ? "Split: secondary pane"
+                    : "Split: primary pane";
+            }
+        };
     }
 
     private async void OnClosing(object? sender, WindowClosingEventArgs e)

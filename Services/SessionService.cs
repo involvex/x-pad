@@ -21,6 +21,10 @@ public sealed class SessionTabState
     public int Line { get; set; } = 1;
     public int Column { get; set; } = 1;
     public bool IsPinned { get; set; }
+    public bool IsSplit { get; set; }
+    public bool SplitVertical { get; set; } = true;
+    public bool SyncScroll { get; set; }
+    public bool SyncCursor { get; set; }
 }
 
 public sealed class SessionState

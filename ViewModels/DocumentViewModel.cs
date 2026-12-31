@@ -58,12 +58,22 @@ public partial class DocumentViewModel : ViewModelBase
     [ObservableProperty]
     private string fontFamily = "Cascadia Code, JetBrains Mono, Consolas, Courier New, monospace";
 
-    [ObservableProperty]
-    private bool isSplit;
+    /// <summary>Split-view state (FEAT-010); both panes share this tab's <see cref="Document"/>.</summary>
+    public SplitDocumentViewModel Split { get; }
 
-    /// <summary>True = side-by-side, false = stacked.</summary>
-    [ObservableProperty]
-    private bool splitVertical = true;
+    /// <summary>Forwarded to <see cref="SplitDocumentViewModel.IsSplit"/> for existing bindings.</summary>
+    public bool IsSplit
+    {
+        get => Split.IsSplit;
+        set => Split.IsSplit = value;
+    }
+
+    /// <summary>True = side-by-side, false = stacked. Forwarded to <see cref="Split"/>.</summary>
+    public bool SplitVertical
+    {
+        get => Split.SplitVertical;
+        set => Split.SplitVertical = value;
+    }
 
     [ObservableProperty]
     private bool isReadOnly;
@@ -117,8 +127,18 @@ public partial class DocumentViewModel : ViewModelBase
     public DocumentViewModel()
     {
         Document = new TextDocument();
+        Split = new SplitDocumentViewModel(this);
+        Split.PropertyChanged += OnSplitPropertyChanged;
         Document.Changed += OnDocumentChanged;
         Document.UndoStack.PropertyChanged += OnUndoStackPropertyChanged;
+    }
+
+    private void OnSplitPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(SplitDocumentViewModel.IsSplit))
+            OnPropertyChanged(nameof(IsSplit));
+        else if (e.PropertyName == nameof(SplitDocumentViewModel.SplitVertical))
+            OnPropertyChanged(nameof(SplitVertical));
     }
 
     public void ApplySnapshot(FileSnapshot snapshot, string path, bool preferInsertSpaces = true)

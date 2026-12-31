@@ -115,6 +115,10 @@ public partial class MainWindowViewModel : ViewModelBase
         public int Line { get; init; } = 1;
         public int Column { get; init; } = 1;
         public bool IsPinned { get; init; }
+        public bool IsSplit { get; init; }
+        public bool SplitVertical { get; init; } = true;
+        public bool SyncScroll { get; init; }
+        public bool SyncCursor { get; init; }
     }
 
     public ObservableCollection<DocumentViewModel> Tabs { get; } = new();
@@ -173,6 +177,10 @@ public partial class MainWindowViewModel : ViewModelBase
 
     private PropertyChangedEventHandler? _splitHookHandler;
 
+    private SplitDocumentViewModel? _splitHookSplit;
+
+    private PropertyChangedEventHandler? _splitHookSplitHandler;
+
     public ObservableCollection<string> RecentFiles { get; } = new();
 
     public ObservableCollection<FavoriteMenuItem> FavoriteMenuItems { get; } = new();
@@ -192,6 +200,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public bool IsSplitHorizontalActive =>
         SelectedTab is { IsSplit: true, SplitVertical: false };
+
+    public bool IsSplitSyncScrollActive =>
+        SelectedTab is { IsSplit: true, Split.SyncScroll: true };
+
+    public bool IsSplitSyncCursorActive =>
+        SelectedTab is { IsSplit: true, Split.SyncCursor: true };
 
     public bool IsThemeDark
     {
@@ -433,8 +447,12 @@ public partial class MainWindowViewModel : ViewModelBase
     {
         if (_splitHookTab != null && _splitHookHandler != null)
             _splitHookTab.PropertyChanged -= _splitHookHandler;
+        if (_splitHookSplit != null && _splitHookSplitHandler != null)
+            _splitHookSplit.PropertyChanged -= _splitHookSplitHandler;
 
         _splitHookTab = tab;
+        _splitHookSplit = null;
+        _splitHookSplitHandler = null;
         if (tab == null)
         {
             _splitHookHandler = null;
@@ -447,12 +465,24 @@ public partial class MainWindowViewModel : ViewModelBase
                 NotifySplitProperties();
         };
         tab.PropertyChanged += _splitHookHandler;
+
+        _splitHookSplit = tab.Split;
+        _splitHookSplitHandler = (_, args) =>
+        {
+            if (args.PropertyName is nameof(SplitDocumentViewModel.SyncScroll)
+                or nameof(SplitDocumentViewModel.SyncCursor)
+                or nameof(SplitDocumentViewModel.Orientation))
+                NotifySplitProperties();
+        };
+        tab.Split.PropertyChanged += _splitHookSplitHandler;
     }
 
     private void NotifySplitProperties()
     {
         OnPropertyChanged(nameof(IsSplitVerticalActive));
         OnPropertyChanged(nameof(IsSplitHorizontalActive));
+        OnPropertyChanged(nameof(IsSplitSyncScrollActive));
+        OnPropertyChanged(nameof(IsSplitSyncCursorActive));
     }
 
     private void NotifyThemeProperties()
@@ -845,8 +875,20 @@ public partial class MainWindowViewModel : ViewModelBase
             LanguageOverrideExtension = tab.LanguageOverrideExtension,
             Line = Math.Max(1, tab.LineNumber),
             Column = Math.Max(1, tab.ColumnNumber),
-            IsPinned = tab.IsPinned
+            IsPinned = tab.IsPinned,
+            IsSplit = tab.IsSplit,
+            SplitVertical = tab.SplitVertical,
+            SyncScroll = tab.Split.SyncScroll,
+            SyncCursor = tab.Split.SyncCursor
         };
+    }
+
+    private static void ApplySplitState(DocumentViewModel tab, SessionTabState entry)
+    {
+        tab.Split.SyncScroll = entry.SyncScroll;
+        tab.Split.SyncCursor = entry.SyncCursor;
+        tab.Split.SplitVertical = entry.SplitVertical;
+        tab.Split.IsSplit = entry.IsSplit;
     }
 
     private void ScheduleSessionRestore()
@@ -1015,6 +1057,7 @@ public partial class MainWindowViewModel : ViewModelBase
             };
             diskTab.ApplySnapshot(snapshot, path, _settingsService.Current.InsertSpaces);
             diskTab.IsPinned = entry.IsPinned;
+            ApplySplitState(diskTab, entry);
             return diskTab;
         }
 
@@ -1043,6 +1086,7 @@ public partial class MainWindowViewModel : ViewModelBase
             };
             diskTab.ApplySnapshot(snapshot, entry.Path, _settingsService.Current.InsertSpaces);
             diskTab.IsPinned = entry.IsPinned;
+            ApplySplitState(diskTab, entry);
             return diskTab;
         }
 
@@ -1102,6 +1146,7 @@ public partial class MainWindowViewModel : ViewModelBase
             encodingName,
             entry.InsertSpaces);
         tab.IsPinned = entry.IsPinned;
+        ApplySplitState(tab, entry);
 
         return tab;
     }
