@@ -11,6 +11,15 @@
 
 
 
+
+## 0.5.22 - 2027-01-01
+
+- feat(editor): add split editor with shared document (FEAT-010)
+- feat(theme): import binary tmTheme files and watch the themes library
+- docs: add complete v0.5.21 user documentation and restructure README
+- feat(editor): enable true multi-cursor by default
+- feat(theme): resolve include files and semanticTokenColors
+- test: cover remaining FEAT-018 service gaps
 ## 0.5.21 - 2026-12-30
 
 - chore: mark FEAT-013 done on the roadmap
