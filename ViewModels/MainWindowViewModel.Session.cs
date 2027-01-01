@@ -319,7 +319,19 @@ public partial class MainWindowViewModel
             return;
         }
 
-        if (_sessionService.NamedSessionExists(normalized))
+        bool exists;
+        try
+        {
+            exists = await Task.Run(() => _sessionService.NamedSessionExists(normalized));
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write(ex, openConsole: false);
+            StatusText = "Could not save session";
+            return;
+        }
+
+        if (exists)
         {
             if (!await ConfirmOverwriteNamedSessionAsync(owner, normalized))
             {
@@ -328,7 +340,9 @@ public partial class MainWindowViewModel
             }
         }
 
-        if (_sessionService.SaveNamedSession(normalized, CaptureSessionState()))
+        var captured = CaptureSessionState();
+        var saved = await Task.Run(() => _sessionService.SaveNamedSession(normalized, captured));
+        if (saved)
         {
             RefreshNamedSessions();
             StatusText = $"Saved session '{normalized}'";
@@ -352,14 +366,34 @@ public partial class MainWindowViewModel
             return;
         }
 
-        var state = _sessionService.LoadNamedSession(normalized);
-        if (state == null)
+        NamedSessionLoadResult load;
+        try
+        {
+            load = await Task.Run(() => _sessionService.TryLoadNamedSession(normalized));
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write(ex, openConsole: false);
+            StatusText = $"Could not open session '{normalized}'";
+            return;
+        }
+
+        if (load.Status == NamedSessionLoadStatus.Missing)
         {
             RefreshNamedSessions();
             StatusText = $"Session missing: {normalized}";
             return;
         }
 
+        if (load.Status != NamedSessionLoadStatus.Ok || load.State == null)
+        {
+            if (load.Error != null)
+                CrashLog.Write(load.Error, openConsole: false);
+            StatusText = $"Could not read session '{normalized}'";
+            return;
+        }
+
+        var state = load.State;
         if (!await ConfirmReplaceTabsAsync())
         {
             StatusText = "Open session cancelled";
@@ -369,13 +403,28 @@ public partial class MainWindowViewModel
         _restoringSession = true;
         Tabs.Clear();
         SelectedTab = null;
-        _untitledCount = 0;
+        _untitledCount = HighestUntitledNumber(state.Tabs);
+        PersistRecoverySnapshots();
         ApplyNamedSessionWorkspace(state.WorkspaceRoot);
 
         var generation = ++_sessionRestoreGeneration;
         await RestoreSessionAsync(generation, state);
         SetTransientStatus($"Loaded session '{normalized}'");
         SaveSession();
+    }
+
+    private static int HighestUntitledNumber(IEnumerable<SessionTabState> tabs)
+    {
+        var highest = 0;
+        foreach (var tab in tabs)
+        {
+            if (!string.IsNullOrWhiteSpace(tab.Path))
+                continue;
+            if (TryParseUntitledNumber(tab.Title, out var number))
+                highest = Math.Max(highest, number);
+        }
+
+        return highest;
     }
 
     [RelayCommand]

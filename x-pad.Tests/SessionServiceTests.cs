@@ -222,6 +222,9 @@ public class SessionServiceTests
     [InlineData("..")]
     [InlineData("a:b")]
     [InlineData("trail.")]
+    [InlineData("CON")]
+    [InlineData("NUL.txt")]
+    [InlineData("com1")]
     public void Named_session_rejects_invalid_names(string name)
     {
         var dir = CreateTempDir();
@@ -248,6 +251,55 @@ public class SessionServiceTests
             Assert.Null(service.LoadNamedSession("missing"));
             Assert.False(service.DeleteNamedSession("missing"));
             Assert.False(service.NamedSessionExists("missing"));
+        }
+        finally
+        {
+            Cleanup(dir);
+        }
+    }
+
+    [Fact]
+    public void Named_session_corrupt_file_is_unreadable_not_missing()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            var service = new SessionService(Path.Combine(dir, "session.json"));
+            Assert.True(service.SaveNamedSession("broken", new SessionState()));
+            File.WriteAllText(Path.Combine(dir, "sessions", "broken.json"), "{ not json");
+
+            Assert.Null(service.LoadNamedSession("broken"));
+            var result = service.TryLoadNamedSession("broken");
+            Assert.Equal(NamedSessionLoadStatus.Unreadable, result.Status);
+            Assert.Null(result.State);
+            Assert.NotNull(result.Error);
+        }
+        finally
+        {
+            Cleanup(dir);
+        }
+    }
+
+    [Fact]
+    public void Named_session_overwrite_replaces_previous_snapshot()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            var service = new SessionService(Path.Combine(dir, "session.json"));
+            Assert.True(service.SaveNamedSession("work", new SessionState
+            {
+                Tabs = [new SessionTabState { Path = "", Title = "Untitled 1", Text = "first", IsDirty = true }]
+            }));
+            Assert.True(service.SaveNamedSession("work", new SessionState
+            {
+                Tabs = [new SessionTabState { Path = "", Title = "Untitled 1", Text = "second", IsDirty = true }]
+            }));
+
+            var loaded = service.LoadNamedSession("work");
+            Assert.NotNull(loaded);
+            Assert.Equal("second", loaded!.Tabs[0].Text);
+            Assert.Empty(Directory.GetFiles(Path.Combine(dir, "sessions"), "*.tmp"));
         }
         finally
         {
