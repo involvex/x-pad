@@ -52,6 +52,13 @@ public readonly record struct NamedSessionLoadResult(
     SessionState? State,
     Exception? Error);
 
+public enum NamedSessionSaveStatus
+{
+    Saved,
+    AlreadyExists,
+    Failed
+}
+
 public class SessionService
 {
     private readonly string _sessionPath;
@@ -65,9 +72,12 @@ public class SessionService
     {
         "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
         "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
-        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
+        "COM¹", "COM²", "COM³", "LPT¹", "LPT²", "LPT³"
     };
     private static readonly ConcurrentDictionary<string, object> NamedSessionGates =
+        new(StringComparer.OrdinalIgnoreCase);
+    private static readonly ConcurrentDictionary<string, object> SessionWriteGates =
         new(StringComparer.OrdinalIgnoreCase);
 
     public SessionService() : this(null)
@@ -95,7 +105,8 @@ public class SessionService
     {
         try
         {
-            WriteSessionFile(_sessionPath, state);
+            lock (SessionWriteGate)
+                WriteSessionFile(_sessionPath, state);
         }
         catch
         {
@@ -122,7 +133,10 @@ public class SessionService
     public List<string> LoadSessionPaths() =>
         LoadSession().Tabs.Select(t => t.Path).Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
 
-    public bool SaveNamedSession(string name, SessionState state)
+    public bool SaveNamedSession(string name, SessionState state) =>
+        TrySaveNamedSession(name, state, overwrite: true) == NamedSessionSaveStatus.Saved;
+
+    public NamedSessionSaveStatus TrySaveNamedSession(string name, SessionState state, bool overwrite)
     {
         var normalized = NormalizeSessionName(name);
         try
@@ -130,15 +144,18 @@ public class SessionService
             lock (NamedSessionGate)
             {
                 Directory.CreateDirectory(_sessionsDirectory);
-                var path = ResolveNamedSessionPath(normalized)
-                    ?? Path.Combine(_sessionsDirectory, normalized + ".json");
+                var existing = ResolveNamedSessionPath(normalized);
+                if (existing != null && !overwrite)
+                    return NamedSessionSaveStatus.AlreadyExists;
+
+                var path = existing ?? Path.Combine(_sessionsDirectory, normalized + ".json");
                 WriteSessionFile(path, state);
-                return true;
+                return NamedSessionSaveStatus.Saved;
             }
         }
         catch
         {
-            return false;
+            return NamedSessionSaveStatus.Failed;
         }
     }
 
@@ -155,16 +172,29 @@ public class SessionService
         {
             lock (NamedSessionGate)
             {
+                if (!TryGetSessionsDirectoryState(out var directoryExists, out var directoryError))
+                    return new NamedSessionLoadResult(NamedSessionLoadStatus.Unreadable, null, directoryError);
+                if (!directoryExists)
+                    return new NamedSessionLoadResult(NamedSessionLoadStatus.Missing, null, null);
+
                 var path = ResolveNamedSessionPath(normalized);
-                if (path == null || !File.Exists(path))
+                if (path == null)
                     return new NamedSessionLoadResult(NamedSessionLoadStatus.Missing, null, null);
 
                 try
                 {
                     var state = ReadSessionFile(path);
-                    if (state == null)
+                    if (state == null || !IsUsableSessionState(state))
                         return new NamedSessionLoadResult(NamedSessionLoadStatus.Unreadable, null, null);
                     return new NamedSessionLoadResult(NamedSessionLoadStatus.Ok, state, null);
+                }
+                catch (FileNotFoundException)
+                {
+                    return new NamedSessionLoadResult(NamedSessionLoadStatus.Missing, null, null);
+                }
+                catch (DirectoryNotFoundException)
+                {
+                    return new NamedSessionLoadResult(NamedSessionLoadStatus.Missing, null, null);
                 }
                 catch (Exception ex)
                 {
@@ -226,18 +256,31 @@ public class SessionService
         }
     }
 
-    public bool NamedSessionExists(string name)
+    public bool NamedSessionExists(string name) =>
+        TryNamedSessionExists(name, out var exists, out _) && exists;
+
+    public bool TryNamedSessionExists(string name, out bool exists, out Exception? error)
     {
+        exists = false;
+        error = null;
         var normalized = NormalizeSessionName(name);
         try
         {
             lock (NamedSessionGate)
             {
-                return ResolveNamedSessionPath(normalized) != null;
+                if (!TryGetSessionsDirectoryState(out var directoryExists, out error))
+                    return false;
+                exists = directoryExists && ResolveNamedSessionPath(normalized) != null;
+                return true;
             }
         }
-        catch
+        catch (ArgumentException)
         {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            error = ex;
             return false;
         }
     }
@@ -294,14 +337,56 @@ public class SessionService
     private object NamedSessionGate =>
         NamedSessionGates.GetOrAdd(Path.GetFullPath(_sessionsDirectory), static _ => new object());
 
+    private object SessionWriteGate =>
+        SessionWriteGates.GetOrAdd(Path.GetFullPath(_sessionPath), static _ => new object());
+
+    private bool TryGetSessionsDirectoryState(out bool exists, out Exception? error)
+    {
+        exists = false;
+        error = null;
+        try
+        {
+            _ = Directory.GetFileSystemEntries(_sessionsDirectory);
+            exists = true;
+            return true;
+        }
+        catch (DirectoryNotFoundException)
+        {
+            exists = false;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            error = ex;
+            return false;
+        }
+    }
+
     private string? ResolveNamedSessionPath(string normalized)
     {
-        if (!Directory.Exists(_sessionsDirectory))
+        try
+        {
+            _ = Directory.GetFileSystemEntries(_sessionsDirectory);
+        }
+        catch (DirectoryNotFoundException)
+        {
             return null;
+        }
 
         var expected = Path.Combine(_sessionsDirectory, normalized + ".json");
-        if (File.Exists(expected))
+        try
+        {
+            using var stream = File.Open(expected, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
             return EnsureInsideSessionsDirectory(expected);
+        }
+        catch (FileNotFoundException)
+        {
+            // Fall through to a case-insensitive scan.
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return null;
+        }
 
         foreach (var file in Directory.EnumerateFiles(_sessionsDirectory, "*.json"))
         {
@@ -336,10 +421,7 @@ public class SessionService
         try
         {
             File.WriteAllText(tempPath, json);
-            if (File.Exists(path))
-                File.Replace(tempPath, path, destinationBackupFileName: null);
-            else
-                File.Move(tempPath, path);
+            File.Move(tempPath, path, overwrite: true);
         }
         catch
         {
@@ -361,6 +443,23 @@ public class SessionService
     {
         var json = File.ReadAllText(path);
         var state = JsonSerializer.Deserialize<SessionState>(json) ?? new SessionState();
+        NormalizeSessionState(state);
+        return state;
+    }
+
+    public static bool IsUsableSessionState(SessionState? state)
+    {
+        if (state == null)
+            return false;
+
+        NormalizeSessionState(state);
+        return state.Tabs.TrueForAll(tab => tab != null);
+    }
+
+    private static void NormalizeSessionState(SessionState state)
+    {
+        state.Tabs ??= [];
+        state.Files ??= [];
 
         if (state.Tabs.Count == 0 && state.Files.Count > 0)
         {
@@ -369,7 +468,5 @@ public class SessionService
                 .Select(f => new SessionTabState { Path = f })
                 .ToList();
         }
-
-        return state;
     }
 }
