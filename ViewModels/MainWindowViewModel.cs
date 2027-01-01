@@ -934,7 +934,7 @@ public partial class MainWindowViewModel : ViewModelBase
             });
 
             DocumentViewModel? selected = null;
-            var index = 0;
+            var snapshotIndex = 0;
 
             foreach (var entry in state.Tabs)
             {
@@ -948,15 +948,25 @@ public partial class MainWindowViewModel : ViewModelBase
                 }
                 catch
                 {
+                    snapshotIndex++;
                     continue;
                 }
 
-                if (tab == null)
-                    continue;
+                if (generation != _sessionRestoreGeneration)
+                    return;
 
-                var captureIndex = index;
+                if (tab == null)
+                {
+                    snapshotIndex++;
+                    continue;
+                }
+
+                var captureIndex = snapshotIndex;
                 await Dispatcher.UIThread.InvokeAsync(() =>
                 {
+                    if (generation != _sessionRestoreGeneration)
+                        return;
+
                     Tabs.Add(tab);
 
                     if (state.SelectedIndex >= 0 && state.SelectedIndex == captureIndex)
@@ -968,7 +978,7 @@ public partial class MainWindowViewModel : ViewModelBase
                         selected = tab;
                 });
 
-                index++;
+                snapshotIndex++;
             }
 
             await Dispatcher.UIThread.InvokeAsync(() =>
@@ -999,7 +1009,8 @@ public partial class MainWindowViewModel : ViewModelBase
         }
         finally
         {
-            _restoringSession = false;
+            if (generation == _sessionRestoreGeneration)
+                _restoringSession = false;
         }
     }
 
@@ -1124,8 +1135,12 @@ public partial class MainWindowViewModel : ViewModelBase
         var title = entry.Title;
         if (!hasPath)
         {
-            if (string.IsNullOrWhiteSpace(title) ||
-                title.StartsWith("Untitled", StringComparison.Ordinal))
+            if (TryParseUntitledNumber(title, out var untitledNumber))
+            {
+                _untitledCount = Math.Max(_untitledCount, untitledNumber);
+            }
+            else if (string.IsNullOrWhiteSpace(title) ||
+                     title.StartsWith("Untitled", StringComparison.Ordinal))
             {
                 _untitledCount++;
                 title = $"Untitled {_untitledCount}";
@@ -1160,6 +1175,16 @@ public partial class MainWindowViewModel : ViewModelBase
         ApplySplitState(tab, entry);
 
         return tab;
+    }
+
+    private static bool TryParseUntitledNumber(string? title, out int number)
+    {
+        number = 0;
+        if (string.IsNullOrWhiteSpace(title) ||
+            !title.StartsWith("Untitled ", StringComparison.Ordinal))
+            return false;
+
+        return int.TryParse(title.AsSpan("Untitled ".Length), out number) && number > 0;
     }
 
     private void SyncFileWatchers() =>
