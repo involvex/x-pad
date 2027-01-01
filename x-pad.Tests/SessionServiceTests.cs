@@ -225,6 +225,8 @@ public class SessionServiceTests
     [InlineData("CON")]
     [InlineData("NUL.txt")]
     [InlineData("com1")]
+    [InlineData("COM¹")]
+    [InlineData("LPT³")]
     public void Named_session_rejects_invalid_names(string name)
     {
         var dir = CreateTempDir();
@@ -251,6 +253,80 @@ public class SessionServiceTests
             Assert.Null(service.LoadNamedSession("missing"));
             Assert.False(service.DeleteNamedSession("missing"));
             Assert.False(service.NamedSessionExists("missing"));
+            var missing = service.TryLoadNamedSession("missing");
+            Assert.Equal(NamedSessionLoadStatus.Missing, missing.Status);
+            Assert.Null(missing.State);
+        }
+        finally
+        {
+            Cleanup(dir);
+        }
+    }
+
+    [Fact]
+    public void Named_session_null_tab_entry_is_unreadable()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            var service = new SessionService(Path.Combine(dir, "session.json"));
+            Assert.True(service.SaveNamedSession("broken", new SessionState()));
+            File.WriteAllText(Path.Combine(dir, "sessions", "broken.json"), """{ "Tabs": [ null ] }""");
+
+            var result = service.TryLoadNamedSession("broken");
+            Assert.Equal(NamedSessionLoadStatus.Unreadable, result.Status);
+            Assert.Null(result.State);
+        }
+        finally
+        {
+            Cleanup(dir);
+        }
+    }
+
+    [Fact]
+    public void Named_session_null_tabs_list_loads_as_empty()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            var service = new SessionService(Path.Combine(dir, "session.json"));
+            Assert.True(service.SaveNamedSession("empty", new SessionState()));
+            File.WriteAllText(Path.Combine(dir, "sessions", "empty.json"), """{ "Tabs": null }""");
+
+            var loaded = service.LoadNamedSession("empty");
+            Assert.NotNull(loaded);
+            Assert.NotNull(loaded!.Tabs);
+            Assert.Empty(loaded.Tabs);
+        }
+        finally
+        {
+            Cleanup(dir);
+        }
+    }
+
+    [Fact]
+    public void Named_session_save_without_overwrite_refuses_existing_name()
+    {
+        var dir = CreateTempDir();
+        try
+        {
+            var service = new SessionService(Path.Combine(dir, "session.json"));
+            Assert.Equal(
+                NamedSessionSaveStatus.Saved,
+                service.TrySaveNamedSession("work", new SessionState
+                {
+                    Tabs = [new SessionTabState { Path = "", Title = "Untitled 1", Text = "first", IsDirty = true }]
+                }, overwrite: false));
+            Assert.Equal(
+                NamedSessionSaveStatus.AlreadyExists,
+                service.TrySaveNamedSession("WORK", new SessionState
+                {
+                    Tabs = [new SessionTabState { Path = "", Title = "Untitled 1", Text = "second", IsDirty = true }]
+                }, overwrite: false));
+
+            var loaded = service.LoadNamedSession("work");
+            Assert.NotNull(loaded);
+            Assert.Equal("first", loaded!.Tabs[0].Text);
         }
         finally
         {
