@@ -936,10 +936,16 @@ public partial class MainWindowViewModel : ViewModelBase
             DocumentViewModel? selected = null;
             var snapshotIndex = 0;
 
-            foreach (var entry in state.Tabs)
+            foreach (var entry in state.Tabs ?? [])
             {
                 if (generation != _sessionRestoreGeneration)
                     return;
+
+                if (entry == null)
+                {
+                    snapshotIndex++;
+                    continue;
+                }
 
                 DocumentViewModel? tab;
                 try
@@ -1261,12 +1267,6 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 _recoveryService.DeleteEntry(staleId);
                 _recoverySavedVersions.Remove(staleId);
-            }
-
-            if (dirtyTabs.Count == 0)
-            {
-                _recoveryService.ClearAll();
-                _recoverySavedVersions.Clear();
             }
         }
         catch

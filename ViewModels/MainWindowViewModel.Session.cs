@@ -319,10 +319,23 @@ public partial class MainWindowViewModel
             return;
         }
 
-        bool exists;
+        var exists = false;
         try
         {
-            exists = await Task.Run(() => _sessionService.NamedSessionExists(normalized));
+            Exception? lookupError = null;
+            var lookupOk = await Task.Run(() =>
+            {
+                var ok = _sessionService.TryNamedSessionExists(normalized, out var found, out lookupError);
+                exists = found;
+                return ok;
+            });
+            if (!lookupOk)
+            {
+                if (lookupError != null)
+                    CrashLog.Write(lookupError, openConsole: false);
+                StatusText = "Could not save session";
+                return;
+            }
         }
         catch (Exception ex)
         {
@@ -331,6 +344,7 @@ public partial class MainWindowViewModel
             return;
         }
 
+        var overwrite = false;
         if (exists)
         {
             if (!await ConfirmOverwriteNamedSessionAsync(owner, normalized))
@@ -338,11 +352,24 @@ public partial class MainWindowViewModel
                 StatusText = "Save session cancelled";
                 return;
             }
+
+            overwrite = true;
         }
 
         var captured = CaptureSessionState();
-        var saved = await Task.Run(() => _sessionService.SaveNamedSession(normalized, captured));
-        if (saved)
+        var status = await Task.Run(() => _sessionService.TrySaveNamedSession(normalized, captured, overwrite));
+        if (status == NamedSessionSaveStatus.AlreadyExists)
+        {
+            if (!await ConfirmOverwriteNamedSessionAsync(owner, normalized))
+            {
+                StatusText = "Save session cancelled";
+                return;
+            }
+
+            status = await Task.Run(() => _sessionService.TrySaveNamedSession(normalized, captured, overwrite: true));
+        }
+
+        if (status == NamedSessionSaveStatus.Saved)
         {
             RefreshNamedSessions();
             StatusText = $"Saved session '{normalized}'";
@@ -394,31 +421,64 @@ public partial class MainWindowViewModel
         }
 
         var state = load.State;
+        if (!SessionService.IsUsableSessionState(state))
+        {
+            StatusText = $"Could not read session '{normalized}'";
+            return;
+        }
+
         if (!await ConfirmReplaceTabsAsync())
         {
             StatusText = "Open session cancelled";
             return;
         }
 
-        _restoringSession = true;
-        Tabs.Clear();
-        SelectedTab = null;
-        _untitledCount = HighestUntitledNumber(state.Tabs);
-        PersistRecoverySnapshots();
-        ApplyNamedSessionWorkspace(state.WorkspaceRoot);
+        DiscardCurrentTabsForNamedSessionLoad();
 
-        var generation = ++_sessionRestoreGeneration;
-        await RestoreSessionAsync(generation, state);
-        SetTransientStatus($"Loaded session '{normalized}'");
-        SaveSession();
+        _restoringSession = true;
+        try
+        {
+            Tabs.Clear();
+            SelectedTab = null;
+            _untitledCount = HighestUntitledNumber(state.Tabs);
+            ApplyNamedSessionWorkspace(state.WorkspaceRoot);
+
+            var generation = ++_sessionRestoreGeneration;
+            await RestoreSessionAsync(generation, state);
+            SetTransientStatus($"Loaded session '{normalized}'");
+            SaveSession();
+        }
+        catch (Exception ex)
+        {
+            CrashLog.Write(ex, openConsole: false);
+            StatusText = $"Could not open session '{normalized}'";
+            if (Tabs.Count == 0)
+                NewTab();
+        }
+        finally
+        {
+            _restoringSession = false;
+        }
     }
 
-    private static int HighestUntitledNumber(IEnumerable<SessionTabState> tabs)
+    private void DiscardCurrentTabsForNamedSessionLoad()
     {
+        foreach (var tab in Tabs.ToList())
+        {
+            _recoveryService.DeleteEntry(tab.RecoveryId);
+            _recoverySavedVersions.Remove(tab.RecoveryId);
+        }
+    }
+
+    private static int HighestUntitledNumber(IEnumerable<SessionTabState>? tabs)
+    {
+        if (tabs == null)
+            return 0;
+
         var highest = 0;
         foreach (var tab in tabs)
         {
-            if (!string.IsNullOrWhiteSpace(tab.Path))
+            if (tab == null || !string.IsNullOrWhiteSpace(tab.Path))
                 continue;
             if (TryParseUntitledNumber(tab.Title, out var number))
                 highest = Math.Max(highest, number);
