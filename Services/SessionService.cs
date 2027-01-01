@@ -45,6 +45,9 @@ public class SessionService
     private readonly string _sessionsDirectory;
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
     private static readonly char[] DirectorySeparators = ['/', '\\'];
+    // Keep named sessions portable even when a name is legal on the current OS.
+    private static readonly char[] WindowsInvalidFileNameChars =
+        ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
 
     public SessionService() : this(null)
     {
@@ -191,7 +194,9 @@ public class SessionService
         if (trimmed.IndexOfAny(DirectorySeparators) >= 0)
             throw new ArgumentException("Session name cannot contain path separators.", nameof(name));
 
-        if (trimmed.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        if (trimmed.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 ||
+            trimmed.IndexOfAny(WindowsInvalidFileNameChars) >= 0 ||
+            trimmed.Any(ch => char.IsControl(ch)))
             throw new ArgumentException("Session name contains invalid file-name characters.", nameof(name));
 
         if (trimmed.EndsWith('.') || trimmed.EndsWith(' '))
