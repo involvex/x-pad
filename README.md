@@ -33,7 +33,9 @@ Documentation site: <https://involvex.github.io/x-pad/>.
 
 - **Tabs & session** — dirty close prompts, pinned tabs, reopen closed tabs
   (`Ctrl+Shift+T`), new window (`Ctrl+Shift+N`); session restore of files,
-  caret positions, and unsaved buffers; crash recovery snapshots.
+  caret positions, and unsaved buffers; named session snapshots
+  (File → Session) with tabs, split state, and the current folder; crash
+  recovery snapshots.
 - **Split editor** — vertical (`Ctrl+Alt+V`) or horizontal (`Ctrl+Alt+H`) split
   of the active tab; both panes share one buffer (edits, dirty state, and undo
   are shared, closing a pane keeps everything); optional sync scroll
@@ -75,8 +77,8 @@ command palette (`Ctrl+Shift+P`), Quick Open (`Ctrl+P`).
   printing.
 
 Settings and recovery live under `%APPDATA%\XPad\` by default
-(`settings.json`, `session.json`, `layout.json`, `recovery/`, `themes/`,
-`crash.log`) — or in a portable `XPad-data\` folder beside the exe.
+(`settings.json`, `session.json`, `sessions\`, `layout.json`, `recovery/`,
+`themes/`, `crash.log`) — or in a portable `XPad-data\` folder beside the exe.
 Store/MSIX installs always use AppData. Details:
 [docs/getting-started.md](docs/getting-started.md) ·
 [docs/troubleshooting.md](docs/troubleshooting.md).

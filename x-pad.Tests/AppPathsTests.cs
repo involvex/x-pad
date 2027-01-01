@@ -73,6 +73,7 @@ public class AppPathsTests
         var root = AppPaths.DataDirectory;
         Assert.Equal(Path.Combine(root, "settings.json"), AppPaths.SettingsPath);
         Assert.Equal(Path.Combine(root, "session.json"), AppPaths.SessionPath);
+        Assert.Equal(Path.Combine(root, "sessions"), AppPaths.SessionsDirectory);
         Assert.Equal(Path.Combine(root, "layout.json"), AppPaths.LayoutPath);
         Assert.Equal(Path.Combine(root, "recovery"), AppPaths.RecoveryDirectory);
         Assert.Equal(Path.Combine(root, "themes"), AppPaths.ThemesDirectory);

@@ -185,6 +185,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public ObservableCollection<FavoriteMenuItem> FavoriteMenuItems { get; } = new();
 
+    public ObservableCollection<NamedSessionMenuItem> NamedSessionMenuItems { get; } = new();
+
     public ObservableCollection<CustomThemeMenuItem> CustomThemes { get; } = new();
 
     public bool HasCustomThemes => CustomThemes.Count > 0;
@@ -274,6 +276,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _suppressViewStatus = false;
         RefreshRecentFiles();
         RefreshFavoriteFiles();
+        RefreshNamedSessions();
         RefreshCustomThemes();
         EditorThemeService.Store.Changed += OnCustomThemeLibraryChanged;
 
@@ -855,7 +858,8 @@ public partial class MainWindowViewModel : ViewModelBase
         {
             SelectedPath = SelectedTab?.FilePath,
             SelectedIndex = SelectedTab == null ? -1 : Tabs.IndexOf(SelectedTab),
-            Tabs = Tabs.Select(CaptureSessionTab).ToList()
+            Tabs = Tabs.Select(CaptureSessionTab).ToList(),
+            WorkspaceRoot = _workspace.Root
         };
 
     private static SessionTabState CaptureSessionTab(DocumentViewModel tab)
@@ -898,19 +902,26 @@ public partial class MainWindowViewModel : ViewModelBase
         Dispatcher.UIThread.Post(() => _ = RestoreSessionAsync(generation), DispatcherPriority.Background);
     }
 
-    private async Task RestoreSessionAsync(int generation)
+    private async Task RestoreSessionAsync(int generation, SessionState? preloaded = null)
     {
         _restoringSession = true;
         try
         {
             SessionState state;
-            try
+            if (preloaded != null)
             {
-                state = await Task.Run(() => _sessionService.LoadSession());
+                state = preloaded;
             }
-            catch
+            else
             {
-                state = new SessionState();
+                try
+                {
+                    state = await Task.Run(() => _sessionService.LoadSession());
+                }
+                catch
+                {
+                    state = new SessionState();
+                }
             }
 
             if (generation != _sessionRestoreGeneration)

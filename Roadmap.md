@@ -3,7 +3,6 @@
 ## Now
 
 ## Later
-- [ ] FEAT-004 Named sessions + multi-root workspace roots
 - [ ] FEAT-023 (partial) multi-root workspace folder support
 - [ ] FEAT-017 English/German localization
 - [ ] FEAT-019 accessibility pass
@@ -17,6 +16,7 @@
 - [ ] Share imported TextMate themes: free announcement draft in SHARE.md
 
 ## Done
+- [x] FEAT-004 Named session snapshots (`sessions/*.json` under `AppPaths`; File → Session save/open/delete; captures tabs, carets, dirty/untitled buffers, split state, and the current single workspace root; automatic `session.json` restore unchanged)
 - [x] FEAT-010 split editor (shared `TextDocument` across both panes via `SplitDocumentViewModel`; vertical/horizontal, optional sync scroll/cursor, close pane keeps buffer + undo; `Ctrl+Alt+V/H/W`)
 - [x] FEAT-013 custom themes / import TextMate themes (.tmTheme + VS Code JSON; persistent `themes/` library; View → Theme and Preferences → Appearance)
 - [x] FEAT-013 follow-ups: theme `include` files and `semanticTokenColors` (relative includes flattened on import; semantic colors mapped to TextMate scopes; failures fall back to the original file)

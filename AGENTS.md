@@ -101,7 +101,7 @@ PowerShell scripts live in `scripts/`: `publish-win-x64.ps1`,
 - Bookmarks (`Ctrl+F2` / `F2` / `Shift+F2`), find next/previous of selection (`Ctrl+F3` / `Ctrl+Shift+F3`), find/replace in selection (`Alt+L`), rectangular selection (Alt+drag)
 - Command palette (`Ctrl+Shift+P`) for actions + recent files
 - Quick Open (`Ctrl+P`) for open tabs + recent files; Preferences Shortcuts include a VS Code preset
-- Session restore with selected tab + caret; dirty/untitled buffers round-trip via `session.json` on clean exit
+- Session restore with selected tab + caret; dirty/untitled buffers round-trip via `session.json` on clean exit; named snapshots in `sessions/` (File → Session) capture tabs, split state, and the current single workspace root
 - Crash recovery for dirty/untitled buffers (`recovery/` under the data directory); clean exit clears crash snapshots after session save
 - Portable mode: create `XPad-data` beside the executable (unpackaged only); otherwise `%APPDATA%/XPad/` — MSIX always uses AppData; no auto-migrate
 - Case/sort/join/trim + remove empty/duplicate lines; insert spaces vs tabs pref; trim + final newline on save; optional `.bak` backup on save
@@ -116,7 +116,7 @@ PowerShell scripts live in `scripts/`: `publish-win-x64.ps1`,
 - Read-only mode (from file attributes + File menu toggle); status-bar `RO` indicator
 - Large-file guard (above 8 MB): plain open, skip folding / word completion / full-text LSP
 - Duplicate/move line, show whitespace, print (Windows), always on top
-- Session restore (`session.json` via `AppPaths`); dock chrome layout (`layout.json` via `DockLayoutService`, documents from `Tabs` ItemsSource only)
+- Session restore (`session.json` via `AppPaths`); named snapshots (`sessions/` via `SessionService`); dock chrome layout (`layout.json` via `DockLayoutService`, documents from `Tabs` ItemsSource only)
 - Dock.Avalonia shell: `DockControl` in `MainWindow`, explorer/terminal/Problems/AI-debug tools under `ViewModels/Dock/`, `DockLayoutSanitizer` strips saved documents on load
 - Settings / Preferences sidebar (`settings.json` via `AppPaths`) — Editor / Saving / Appearance / Formatter / LSP / AI / Shortcuts / Updates (`KeyBindings` overrides)
 - View menu: checkable toggles, grouped Split / Zoom / Tabs / Folding / Bookmarks / Theme; Encoding under File; Edit → Transform submenu
