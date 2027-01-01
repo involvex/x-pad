@@ -118,6 +118,12 @@ public partial class MainWindow : Window
         KeyBindingApplier.Apply(this, vm, vm.Settings.Current.KeyBindings);
     }
 
+    private void OnSessionSubmenuOpened(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is MainWindowViewModel vm)
+            vm.RefreshNamedSessions();
+    }
+
     private void WireFileTree()
     {
         if (_fileTreeWired)

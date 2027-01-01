@@ -43,6 +43,7 @@ Unpackaged builds then keep everything in that folder instead of
 | --------------- | ----------------------------------------------------------------- |
 | `settings.json` | Preferences, LSP commands, recent files, shortcut overrides       |
 | `session.json`  | Last open tabs, caret positions, unsaved buffer text              |
+| `sessions\`     | Named session snapshots (File → Session)                          |
 | `layout.json`   | Dock splitter positions and tool-panel visibility                 |
 | `recovery\`     | Crash snapshots of dirty/untitled buffers (cleared on clean exit) |
 | `themes\`       | Imported XML/binary `.tmTheme` / VS Code JSON themes              |

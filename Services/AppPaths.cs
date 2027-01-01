@@ -47,6 +47,8 @@ public static class AppPaths
 
     public static string SessionPath => Path.Combine(DataDirectory, "session.json");
 
+    public static string SessionsDirectory => Path.Combine(DataDirectory, "sessions");
+
     public static string LayoutPath => Path.Combine(DataDirectory, "layout.json");
 
     public static string RecoveryDirectory => Path.Combine(DataDirectory, "recovery");

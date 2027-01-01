@@ -295,6 +295,326 @@ public partial class MainWindowViewModel
         }
     }
 
+    public void RefreshNamedSessions()
+    {
+        NamedSessionMenuItems.Clear();
+        foreach (var name in _sessionService.ListNamedSessions())
+            NamedSessionMenuItems.Add(new NamedSessionMenuItem { Name = name });
+    }
+
+    [RelayCommand]
+    private async Task SaveNamedSessionAs()
+    {
+        var owner = GetHostWindow();
+        if (owner == null)
+            return;
+
+        var name = await PromptNamedSessionNameAsync(owner);
+        if (string.IsNullOrWhiteSpace(name))
+            return;
+
+        if (!SessionService.TryNormalizeSessionName(name, out var normalized, out var error))
+        {
+            StatusText = error ?? "Invalid session name";
+            return;
+        }
+
+        if (_sessionService.NamedSessionExists(normalized))
+        {
+            if (!await ConfirmOverwriteNamedSessionAsync(owner, normalized))
+            {
+                StatusText = "Save session cancelled";
+                return;
+            }
+        }
+
+        if (_sessionService.SaveNamedSession(normalized, CaptureSessionState()))
+        {
+            RefreshNamedSessions();
+            StatusText = $"Saved session '{normalized}'";
+        }
+        else
+        {
+            StatusText = "Could not save session";
+        }
+    }
+
+    [RelayCommand]
+    private async Task OpenNamedSession(object? parameter)
+    {
+        var name = parameter as string ?? (parameter as NamedSessionMenuItem)?.Name;
+        if (string.IsNullOrWhiteSpace(name))
+            return;
+
+        if (!SessionService.TryNormalizeSessionName(name, out var normalized, out _))
+        {
+            StatusText = "Invalid session name";
+            return;
+        }
+
+        var state = _sessionService.LoadNamedSession(normalized);
+        if (state == null)
+        {
+            RefreshNamedSessions();
+            StatusText = $"Session missing: {normalized}";
+            return;
+        }
+
+        if (!await ConfirmReplaceTabsAsync())
+        {
+            StatusText = "Open session cancelled";
+            return;
+        }
+
+        _restoringSession = true;
+        Tabs.Clear();
+        SelectedTab = null;
+        _untitledCount = 0;
+        ApplyNamedSessionWorkspace(state.WorkspaceRoot);
+
+        var generation = ++_sessionRestoreGeneration;
+        await RestoreSessionAsync(generation, state);
+        SetTransientStatus($"Loaded session '{normalized}'");
+        SaveSession();
+    }
+
+    [RelayCommand]
+    private async Task DeleteNamedSession()
+    {
+        var owner = GetHostWindow();
+        if (owner == null)
+            return;
+
+        RefreshNamedSessions();
+        if (NamedSessionMenuItems.Count == 0)
+        {
+            StatusText = "No named sessions";
+            return;
+        }
+
+        await ShowDeleteNamedSessionDialogAsync(owner);
+        RefreshNamedSessions();
+    }
+
+    private void ApplyNamedSessionWorkspace(string? workspaceRoot)
+    {
+        if (string.IsNullOrWhiteSpace(workspaceRoot))
+        {
+            CloseFolder();
+            return;
+        }
+
+        if (Directory.Exists(workspaceRoot) && OpenWorkspace(workspaceRoot))
+            return;
+
+        CloseFolder();
+        SetTransientStatus($"Session folder missing: {workspaceRoot}");
+    }
+
+    private async Task<bool> ConfirmReplaceTabsAsync()
+    {
+        foreach (var tab in Tabs.ToList())
+        {
+            if (!await ConfirmCloseAsync(tab))
+                return false;
+        }
+
+        return true;
+    }
+
+    private static async Task<string?> PromptNamedSessionNameAsync(Window owner)
+    {
+        var dialog = new Window
+        {
+            Title = "Save Session As",
+            Width = 420,
+            Height = 180,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            CanResize = false
+        };
+
+        var input = new TextBox
+        {
+            PlaceholderText = "Session name",
+            MinWidth = 280
+        };
+        var error = new TextBlock
+        {
+            Opacity = 0.8,
+            TextWrapping = Avalonia.Media.TextWrapping.Wrap,
+            IsVisible = false
+        };
+
+        string? result = null;
+        var ok = new Button { Content = "Save", Width = 90, IsDefault = true };
+        var cancel = new Button { Content = "Cancel", Width = 90, IsCancel = true };
+        ok.Click += (_, _) =>
+        {
+            if (!SessionService.TryNormalizeSessionName(input.Text, out var normalized, out var message))
+            {
+                error.Text = message;
+                error.IsVisible = true;
+                return;
+            }
+
+            result = normalized;
+            dialog.Close();
+        };
+        cancel.Click += (_, _) => dialog.Close();
+
+        var buttons = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            Spacing = 8,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+            Children = { cancel, ok }
+        };
+        DockPanel.SetDock(buttons, Avalonia.Controls.Dock.Bottom);
+
+        dialog.Content = new DockPanel
+        {
+            Margin = new Thickness(16),
+            Children =
+            {
+                buttons,
+                new StackPanel
+                {
+                    Spacing = 8,
+                    Children =
+                    {
+                        new TextBlock { Text = "Name this session snapshot." },
+                        input,
+                        error
+                    }
+                }
+            }
+        };
+
+        await dialog.ShowDialog(owner);
+        return result;
+    }
+
+    private static async Task<bool> ConfirmOverwriteNamedSessionAsync(Window owner, string name)
+    {
+        var dialog = new Window
+        {
+            Title = "Overwrite session",
+            Width = 420,
+            Height = 160,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            CanResize = false
+        };
+
+        var confirmed = false;
+        var overwrite = new Button { Content = "Overwrite", Width = 100, IsDefault = true };
+        var cancel = new Button { Content = "Cancel", Width = 90, IsCancel = true };
+        overwrite.Click += (_, _) =>
+        {
+            confirmed = true;
+            dialog.Close();
+        };
+        cancel.Click += (_, _) => dialog.Close();
+
+        var buttons = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            Spacing = 8,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+            Children = { cancel, overwrite }
+        };
+        DockPanel.SetDock(buttons, Avalonia.Controls.Dock.Bottom);
+
+        dialog.Content = new DockPanel
+        {
+            Margin = new Thickness(16),
+            Children =
+            {
+                buttons,
+                new TextBlock
+                {
+                    Text = $"A session named '{name}' already exists. Overwrite it?",
+                    TextWrapping = Avalonia.Media.TextWrapping.Wrap
+                }
+            }
+        };
+
+        await dialog.ShowDialog(owner);
+        return confirmed;
+    }
+
+    private async Task ShowDeleteNamedSessionDialogAsync(Window owner)
+    {
+        var dialog = new Window
+        {
+            Title = "Delete Named Session",
+            Width = 440,
+            Height = 320,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            CanResize = true,
+            MinWidth = 360,
+            MinHeight = 240
+        };
+
+        var list = new ListBox { MinHeight = 160 };
+        void Reload()
+        {
+            list.ItemsSource = _sessionService.ListNamedSessions();
+        }
+
+        Reload();
+
+        var delete = new Button { Content = "Delete", Width = 90 };
+        var close = new Button { Content = "Close", Width = 90, IsCancel = true, IsDefault = true };
+        delete.Click += (_, _) =>
+        {
+            if (list.SelectedItem is not string name)
+                return;
+
+            if (_sessionService.DeleteNamedSession(name))
+            {
+                StatusText = $"Deleted session '{name}'";
+                Reload();
+                RefreshNamedSessions();
+            }
+            else
+            {
+                StatusText = $"Could not delete session '{name}'";
+            }
+        };
+        close.Click += (_, _) => dialog.Close();
+
+        var buttons = new StackPanel
+        {
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            Spacing = 8,
+            HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Right,
+            Children = { delete, close }
+        };
+        DockPanel.SetDock(buttons, Avalonia.Controls.Dock.Bottom);
+
+        var hint = new TextBlock
+        {
+            Text = "Select a named session to delete.",
+            Margin = new Thickness(0, 0, 0, 8)
+        };
+        DockPanel.SetDock(hint, Avalonia.Controls.Dock.Top);
+
+        dialog.Content = new DockPanel
+        {
+            Margin = new Thickness(16),
+            Children =
+            {
+                buttons,
+                new DockPanel
+                {
+                    Children = { hint, list }
+                }
+            }
+        };
+
+        await dialog.ShowDialog(owner);
+    }
+
     [RelayCommand]
     private async Task OpenCommandPalette()
     {
@@ -475,6 +795,8 @@ public partial class MainWindowViewModel
             Entry("File: Clear Favorites", null, "File", () => { ClearFavorites(); return Task.CompletedTask; }),
             Entry("File: Add to Favorites", null, "File", () => { AddFavorite(SelectedTab); return Task.CompletedTask; }),
             Entry("File: Remove from Favorites", null, "File", () => { RemoveFavorite(SelectedTab); return Task.CompletedTask; }),
+            Entry("File: Save Named Session…", null, "File", () => SaveNamedSessionAs()),
+            Entry("File: Delete Named Session…", null, "File", () => DeleteNamedSession()),
             Entry("View: Zoom In", "Ctrl+=", "View", () => { ZoomIn(); return Task.CompletedTask; }),
             Entry("View: Zoom Out", "Ctrl+-", "View", () => { ZoomOut(); return Task.CompletedTask; }),
             Entry("View: Zoom Reset", "Ctrl+0", "View", () => { ZoomReset(); return Task.CompletedTask; }),
@@ -512,6 +834,17 @@ public partial class MainWindowViewModel
                 null,
                 "Favorites",
                 () => OpenFileFromPath(capture)));
+        }
+
+        RefreshNamedSessions();
+        foreach (var item in NamedSessionMenuItems)
+        {
+            var capture = item.Name;
+            entries.Add(Entry(
+                $"File: Open Session: {capture}",
+                null,
+                "Session",
+                () => OpenNamedSession(capture)));
         }
 
         foreach (var theme in CustomThemes)

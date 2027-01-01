@@ -100,6 +100,20 @@
                     </MenuItem>
                     <MenuItem Header="Clear Favorites" Command="{Binding ClearFavoritesCommand}" />
                 </MenuItem>
+                <MenuItem Header="S_ession" SubmenuOpened="OnSessionSubmenuOpened">
+                    <MenuItem Header="Save Session _As..." Command="{Binding SaveNamedSessionAsCommand}" />
+                    <Separator />
+                    <MenuItem Header="Open" ItemsSource="{Binding NamedSessionMenuItems}">
+                        <MenuItem.Styles>
+                            <Style Selector="MenuItem > MenuItem" x:DataType="vm:NamedSessionMenuItem">
+                                <Setter Property="Header" Value="{Binding Name}" />
+                                <Setter Property="Command" Value="{Binding #RootWindow.((vm:MainWindowViewModel)DataContext).OpenNamedSessionCommand}" />
+                                <Setter Property="CommandParameter" Value="{Binding Name}" />
+                            </Style>
+                        </MenuItem.Styles>
+                    </MenuItem>
+                    <MenuItem Header="_Delete Named Session..." Command="{Binding DeleteNamedSessionCommand}" />
+                </MenuItem>
                 <Separator />
                 <MenuItem Header="_Save" Command="{Binding SaveFileCommand}" InputGesture="Ctrl+S" />
                 <MenuItem Header="Save _As..." Command="{Binding SaveFileAsCommand}" InputGesture="Ctrl+Shift+S" />
