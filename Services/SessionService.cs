@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -39,6 +40,18 @@ public sealed class SessionState
     public List<string> Files { get; set; } = [];
 }
 
+public enum NamedSessionLoadStatus
+{
+    Ok,
+    Missing,
+    Unreadable
+}
+
+public readonly record struct NamedSessionLoadResult(
+    NamedSessionLoadStatus Status,
+    SessionState? State,
+    Exception? Error);
+
 public class SessionService
 {
     private readonly string _sessionPath;
@@ -48,6 +61,14 @@ public class SessionService
     // Keep named sessions portable even when a name is legal on the current OS.
     private static readonly char[] WindowsInvalidFileNameChars =
         ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
+    private static readonly HashSet<string> WindowsReservedDeviceNames = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$",
+        "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+        "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9"
+    };
+    private static readonly ConcurrentDictionary<string, object> NamedSessionGates =
+        new(StringComparer.OrdinalIgnoreCase);
 
     public SessionService() : this(null)
     {
@@ -106,11 +127,14 @@ public class SessionService
         var normalized = NormalizeSessionName(name);
         try
         {
-            Directory.CreateDirectory(_sessionsDirectory);
-            var path = ResolveNamedSessionPath(normalized)
-                ?? Path.Combine(_sessionsDirectory, normalized + ".json");
-            WriteSessionFile(path, state);
-            return true;
+            lock (NamedSessionGate)
+            {
+                Directory.CreateDirectory(_sessionsDirectory);
+                var path = ResolveNamedSessionPath(normalized)
+                    ?? Path.Combine(_sessionsDirectory, normalized + ".json");
+                WriteSessionFile(path, state);
+                return true;
+            }
         }
         catch
         {
@@ -120,18 +144,41 @@ public class SessionService
 
     public SessionState? LoadNamedSession(string name)
     {
+        var result = TryLoadNamedSession(name);
+        return result.Status == NamedSessionLoadStatus.Ok ? result.State : null;
+    }
+
+    public NamedSessionLoadResult TryLoadNamedSession(string name)
+    {
         var normalized = NormalizeSessionName(name);
         try
         {
-            var path = ResolveNamedSessionPath(normalized);
-            if (path == null || !File.Exists(path))
-                return null;
+            lock (NamedSessionGate)
+            {
+                var path = ResolveNamedSessionPath(normalized);
+                if (path == null || !File.Exists(path))
+                    return new NamedSessionLoadResult(NamedSessionLoadStatus.Missing, null, null);
 
-            return ReadSessionFile(path);
+                try
+                {
+                    var state = ReadSessionFile(path);
+                    if (state == null)
+                        return new NamedSessionLoadResult(NamedSessionLoadStatus.Unreadable, null, null);
+                    return new NamedSessionLoadResult(NamedSessionLoadStatus.Ok, state, null);
+                }
+                catch (Exception ex)
+                {
+                    return new NamedSessionLoadResult(NamedSessionLoadStatus.Unreadable, null, ex);
+                }
+            }
         }
-        catch
+        catch (ArgumentException)
         {
-            return null;
+            throw;
+        }
+        catch (Exception ex)
+        {
+            return new NamedSessionLoadResult(NamedSessionLoadStatus.Unreadable, null, ex);
         }
     }
 
@@ -139,15 +186,18 @@ public class SessionService
     {
         try
         {
-            if (!Directory.Exists(_sessionsDirectory))
-                return [];
+            lock (NamedSessionGate)
+            {
+                if (!Directory.Exists(_sessionsDirectory))
+                    return [];
 
-            return Directory.EnumerateFiles(_sessionsDirectory, "*.json")
-                .Select(Path.GetFileNameWithoutExtension)
-                .Where(n => !string.IsNullOrWhiteSpace(n))
-                .Select(n => n!)
-                .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
-                .ToList();
+                return Directory.EnumerateFiles(_sessionsDirectory, "*.json")
+                    .Select(Path.GetFileNameWithoutExtension)
+                    .Where(n => !string.IsNullOrWhiteSpace(n))
+                    .Select(n => n!)
+                    .OrderBy(n => n, StringComparer.OrdinalIgnoreCase)
+                    .ToList();
+            }
         }
         catch
         {
@@ -160,12 +210,15 @@ public class SessionService
         var normalized = NormalizeSessionName(name);
         try
         {
-            var path = ResolveNamedSessionPath(normalized);
-            if (path == null || !File.Exists(path))
-                return false;
+            lock (NamedSessionGate)
+            {
+                var path = ResolveNamedSessionPath(normalized);
+                if (path == null || !File.Exists(path))
+                    return false;
 
-            File.Delete(path);
-            return true;
+                File.Delete(path);
+                return true;
+            }
         }
         catch
         {
@@ -176,7 +229,17 @@ public class SessionService
     public bool NamedSessionExists(string name)
     {
         var normalized = NormalizeSessionName(name);
-        return ResolveNamedSessionPath(normalized) != null;
+        try
+        {
+            lock (NamedSessionGate)
+            {
+                return ResolveNamedSessionPath(normalized) != null;
+            }
+        }
+        catch
+        {
+            return false;
+        }
     }
 
     public static string NormalizeSessionName(string? name)
@@ -202,6 +265,13 @@ public class SessionService
         if (trimmed.EndsWith('.') || trimmed.EndsWith(' '))
             throw new ArgumentException("Session name cannot end with a dot or space.", nameof(name));
 
+        var stem = trimmed;
+        var dot = trimmed.IndexOf('.');
+        if (dot >= 0)
+            stem = trimmed[..dot];
+        if (WindowsReservedDeviceNames.Contains(stem))
+            throw new ArgumentException("Session name is a reserved Windows device name.", nameof(name));
+
         return trimmed;
     }
 
@@ -220,6 +290,9 @@ public class SessionService
             return false;
         }
     }
+
+    private object NamedSessionGate =>
+        NamedSessionGates.GetOrAdd(Path.GetFullPath(_sessionsDirectory), static _ => new object());
 
     private string? ResolveNamedSessionPath(string normalized)
     {
@@ -259,7 +332,29 @@ public class SessionService
             .Where(p => !string.IsNullOrWhiteSpace(p))
             .ToList();
         var json = JsonSerializer.Serialize(state, JsonOptions);
-        File.WriteAllText(path, json);
+        var tempPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(tempPath, json);
+            if (File.Exists(path))
+                File.Replace(tempPath, path, destinationBackupFileName: null);
+            else
+                File.Move(tempPath, path);
+        }
+        catch
+        {
+            try
+            {
+                if (File.Exists(tempPath))
+                    File.Delete(tempPath);
+            }
+            catch
+            {
+                // Ignore leftover temp cleanup failures
+            }
+
+            throw;
+        }
     }
 
     private static SessionState? ReadSessionFile(string path)
