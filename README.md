@@ -138,6 +138,13 @@ published installs update in place after confirmation (startup checks at
 most every 12 hours, never auto-download). Microsoft Store / MSIX installs
 skip this path — the Store handles updates.
 
+## Support
+
+X-Pad is free and open source. If it is useful to you, you can support its
+development via [GitHub Sponsors](https://github.com/sponsors/involvex),
+[Buy Me a Coffee](https://buymeacoffee.com/involvex), or
+[PayPal](https://paypal.me/involvex) — thank you!
+
 ## License
 
 Project code is released under the
